@@ -44,12 +44,9 @@ import tkinter.font as tkfont
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 APP_NAME = "IntPad++"
-APP_VERSION = "1.0.6"
+APP_VERSION = "1.0.7"
 APP_TAGLINE = "IntPad++ - notes that understand what you mean"
 DEV_NAME = "Vikas"
-# One line about the maker - edit freely.
-DEV_LINE = ("an engineer who builds tools that make "
-            "everyday work calmer.")
 
 IS_WIN = os.name == "nt"
 IS_MAC = sys.platform == "darwin"
@@ -3867,7 +3864,7 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
 
     caption = APP_TAGLINE
     version = APP_VERSION
-    dev_signature = f"Crafted by {DEV_NAME}\n{DEV_LINE}"
+    dev_signature = f"Crafted by {DEV_NAME}"
 
     def show_about(self):
         WelcomeWindow(self, "about")
