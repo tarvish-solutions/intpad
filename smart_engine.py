@@ -1,6 +1,7 @@
-"""IntPad smart search engine - understands plain-English questions with NO ML.
+"""IntPad smart search engine - understands plain-English questions.
 
-Pure rule-based / statistical techniques:
+Keyword ranking plus a small offline meaning model (intpad_meaning):
+  * meaning matching: finds notes that share no words with the question
   * light stemming + camelCase / snake_case splitting
   * concept map (synonyms, abbreviations, devops vocabulary)
   * typo correction against the vocabulary of your own notes
@@ -21,6 +22,8 @@ import time
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
+
+import intpad_meaning
 
 # --------------------------------------------------------------------------
 # Language helpers
@@ -327,6 +330,7 @@ def _batches(seq, n=800):
 
 class SmartIndex:
     K1, B = 1.4, 0.75
+    NEAR = 0.30             # similarity at which meaning alone is a match
 
     def __init__(self, db_path):
         self.db_path = str(db_path)
@@ -335,6 +339,8 @@ class SmartIndex:
         self._surf = {}
         conn = self._conn()
         conn.executescript(SCHEMA)
+        conn.execute("CREATE TABLE IF NOT EXISTS vectors"
+                     "(chunk_id INTEGER PRIMARY KEY, v BLOB)")
         conn.commit()
         conn.close()
         self._load_stats()
@@ -376,7 +382,8 @@ class SmartIndex:
             if force:
                 conn.executescript(
                     "DELETE FROM postings; DELETE FROM chunks; "
-                    "DELETE FROM files; DELETE FROM terms;")
+                    "DELETE FROM files; DELETE FROM terms; "
+                    "DELETE FROM vectors;")
             existing = {r[1]: (r[0], r[2], r[3]) for r in conn.execute(
                 "SELECT id, path, mtime, size FROM files")}
             seen, scanned, changed = set(), 0, 0
@@ -415,6 +422,7 @@ class SmartIndex:
                     self._delete_file(conn, fid)
                     removed += 1
             conn.commit()
+            self._add_vectors(conn, progress, cancel, scanned, changed)
             if changed or removed or force:
                 self._finish_stats(conn)
                 conn.commit()
@@ -462,6 +470,7 @@ class SmartIndex:
                 "INSERT INTO chunks(file_id, start, end_, len, text) "
                 "VALUES(?,?,?,?,?)",
                 (fid, start, start + len(body), len(seq), body)).lastrowid
+            conn.execute("DELETE FROM vectors WHERE chunk_id=?", (cid,))
             rows.extend((t, cid, n) for t, n in Counter(seq).items())
             if len(rows) > 30000:
                 conn.executemany("INSERT OR REPLACE INTO postings VALUES(?,?,?)", rows)
@@ -471,7 +480,29 @@ class SmartIndex:
         conn.executemany("INSERT OR IGNORE INTO terms VALUES(?,?)", surf.items())
         return True
 
+    def _add_vectors(self, conn, progress, cancel, scanned, changed):
+        """Give every passage that has none its meaning vector."""
+        model = intpad_meaning.load()
+        while model:
+            batch = conn.execute(
+                "SELECT c.id, c.text, f.title FROM chunks c "
+                "JOIN files f ON f.id = c.file_id LEFT JOIN vectors v "
+                "ON v.chunk_id = c.id WHERE v.chunk_id IS NULL LIMIT 200"
+            ).fetchall()
+            if not batch:
+                return
+            conn.executemany("INSERT INTO vectors VALUES(?,?)", [
+                (cid, model.pack(f"{title}\n{text}"))
+                for cid, text, title in batch])
+            conn.commit()
+            if cancel and cancel():
+                raise InterruptedError
+            if progress:
+                progress({"scanned": scanned, "changed": changed})
+
     def _delete_file(self, conn, fid):
+        conn.execute("DELETE FROM vectors WHERE chunk_id IN "
+                     "(SELECT id FROM chunks WHERE file_id=?)", (fid,))
         conn.execute("DELETE FROM postings WHERE chunk_id IN "
                      "(SELECT id FROM chunks WHERE file_id=?)", (fid,))
         conn.execute("DELETE FROM chunks WHERE file_id=?", (fid,))
@@ -640,11 +671,63 @@ class SmartIndex:
                 if results:
                     tips.append("No note had every word, so these match the "
                                 "most important ones.")
+            results = self._add_meaning(conn, info, results, tips)
             results = self._diversify(results, top_k)
             self._finish(conn, info, results, tips, query, dfc)
             return results
         finally:
             conn.close()
+
+    def _add_meaning(self, conn, info, results, tips):
+        """Blend keyword ranking with closeness in meaning.
+
+        Vectors are read from disk as they are compared, not kept in memory.
+        """
+        model = intpad_meaning.load()
+        if not model or info["phrases"] or not info["concepts"]:
+            return results
+        query = model.vector(" ".join(
+            info["corrections"].get(c["word"], c["word"])
+            for c in info["concepts"]))
+        if not query:
+            return results
+        t = info["time"] if info["time"] and info["time"][3] else None
+        neg = set()
+        for ns in info["negative"]:
+            neg.update(r[0] for r in conn.execute(
+                "SELECT chunk_id FROM postings WHERE term=?", (ns,)))
+        near, sims = [], {}
+        wanted = {(r["source"], r["start"]): r for r in results}
+        for cid, blob, start, path, mtime in conn.execute(
+                "SELECT v.chunk_id, v.v, c.start, f.path, f.mtime FROM vectors v "
+                "JOIN chunks c ON c.id = v.chunk_id "
+                "JOIN files f ON f.id = c.file_id"):
+            if cid in neg or (t and not t[0] <= mtime < t[1]):
+                continue
+            sim = intpad_meaning.similarity(query, blob)
+            if (path, start) in wanted:
+                sims[path, start] = sim
+            elif sim >= self.NEAR:
+                near.append((sim, cid))
+        top = max((r["score"] for r in results), default=0.0)
+        best = max([s for s, _c in near] + list(sims.values()), default=0.0)
+        for key, r in wanted.items():
+            r["score"] = 0.5 * r["score"] / (top or 1) + sims.get(key, 0.0)
+        near.sort(reverse=True)
+        added = 0
+        for sim, cid in near[:50]:
+            if sim < best * 0.7:
+                break
+            path, text, start, end, mtime = conn.execute(
+                "SELECT f.path, c.text, c.start, c.end_, f.mtime FROM chunks c "
+                "JOIN files f ON f.id = c.file_id WHERE c.id=?", (cid,)).fetchone()
+            results.append({"score": sim, "coverage": 1.0, "source": path,
+                            "text": text, "start": start, "end": end,
+                            "mtime": mtime, "_hits": set()})
+            added += 1
+        if added:
+            tips.append("Also showing notes that are close in meaning")
+        return results
 
     def _recent(self, conn, info, top_k):
         a, b = info["time"][0], info["time"][1]

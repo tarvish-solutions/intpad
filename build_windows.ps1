@@ -33,6 +33,7 @@ if ($Step -ne "Installer") {
         --version-file "$PSScriptRoot\version_info.txt" `
         --add-data "$PSScriptRoot\assets\icon.png;assets" `
         --add-data "$PSScriptRoot\assets\logo.png;assets" `
+        --add-data "$PSScriptRoot\assets\meaning.bin;assets" `
         smart_notepad.py
     if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE" }
     if ($signing) {
@@ -75,13 +76,13 @@ if ($iscc) {
     & $iscc @isccArgs
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
     if ($signing) {
-        $status = (Get-AuthenticodeSignature "dist\IntPad-Setup.exe").Status
+        $status = (Get-AuthenticodeSignature "dist\IntPad++-Setup.exe").Status
         if ($status -ne "Valid") {
             throw "Windows does not trust the signature ($status)."
         }
     }
-    Write-Host "Done: dist\IntPad-Setup.exe" -ForegroundColor Green
+    Write-Host "Done: dist\IntPad++-Setup.exe" -ForegroundColor Green
 
 } else {
-    Write-Host "Inno Setup not found. Install it from https://jrsoftware.org/isinfo.php to build IntPad-Setup.exe" -ForegroundColor Yellow
+    Write-Host "Inno Setup not found. Install it from https://jrsoftware.org/isinfo.php to build IntPad++-Setup.exe" -ForegroundColor Yellow
 }

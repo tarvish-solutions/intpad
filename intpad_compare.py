@@ -8,8 +8,10 @@ import difflib
 import re
 import sys
 import tkinter as tk
+import unicodedata
 from pathlib import Path
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, ttk
+from intpad_ui import messagebox
 
 from intpad_ui import PillButton
 from intpad_widgets import Check
@@ -43,6 +45,15 @@ def changed_spans(a, b):
             if j2 > j1:
                 right.append((j1, j2))
     return left, right
+
+
+def columns(line):
+    """How many character cells a line takes on screen (tabs, wide letters)."""
+    line = line.expandtabs(8)
+    if line.isascii():
+        return len(line)
+    return sum(2 if unicodedata.east_asian_width(ch) in "WF" else 1
+               for ch in line)
 
 
 def align(left, right, ignore_space=False, ignore_case=False):
@@ -259,6 +270,11 @@ class CompareWindow:
         for event in ("<FocusIn>", "<ButtonPress>", "<KeyPress>",
                       "<Shift-MouseWheel>"):
             text.bind(event, self._lead, add="+")
+        # Linux sends the wheel as buttons 4 and 5: with Shift it goes sideways
+        for button, step in ((4, -3), (5, 3)):
+            text.bind(f"<Shift-Button-{button}>",
+                      lambda e, s=step: (self._xview(e.widget, "scroll", s,
+                                                     "units"), "break")[1])
         text.bind("<KeyPress>", self._leave_padding, add="+")
         text.bind("<ButtonRelease-1>", self._leave_padding, add="+")
         text.bind("<<Modified>>", self._typed)
@@ -454,13 +470,14 @@ class CompareWindow:
             number.insert("1.0", "\n".join(
                 str(r[1 + side * 2] or "") for r in self.rows), "right")
             number.configure(state=tk.DISABLED)
+        # filler spaces make every row as wide as the longest line of either
+        # side, so both can always scroll sideways by the same amount
+        widest = min(LONG_LINE, max((columns(s) for r in self.rows
+                                     for s in (r[2], r[4])), default=0))
         for line, (kind, ln, a, rn, b) in enumerate(self.rows, 1):
-            # filler spaces give both sides the same width, so that they can
-            # scroll sideways together
-            width = max(len(a), len(b))
             for side, widget in enumerate(self.texts):
-                short = width - len((a, b)[side])
-                if short:
+                short = widest - columns((a, b)[side])
+                if short > 0:
                     widget.insert(f"{line}.end", " " * short, "pad")
             if kind == "same":
                 continue

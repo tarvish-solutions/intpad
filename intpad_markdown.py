@@ -10,8 +10,8 @@ from tkinter import ttk
 
 from intpad_ui import HAND, SegControl
 
-MODES = ("code", "preview", "split")
-BAR = 44                    # height of the Code / Preview bar
+MODES = ("code", "split", "preview")
+BAR = 44                    # height of the Markdown view bar
 
 _INLINE = re.compile(
     r"(?P<code>`+)(?P<codetext>.+?)(?P=code)"
@@ -323,10 +323,12 @@ class MarkdownFeatures:
         if self.md_bar is None:
             self.md_bar = tk.Frame(self.editor_host)
             self.md_switch = SegControl(
-                self.md_bar, ["Code", "Preview", "Side by side"],
+                self.md_bar, ["Code", "Side by side", "Markdown only"],
                 lambda i: self.set_markdown_mode(MODES[i]),
                 (self.ui_font, 10), c, "panel")
-            self.md_switch.configure(width=330)
+            widest = max(self.md_switch._font.measure(t)
+                         for t in self.md_switch.labels)
+            self.md_switch.configure(width=3 * (widest + 28) + 6)
             self.md_switch.pack(side=tk.RIGHT, padx=12, pady=5)
             self.md_view = MarkdownView(self.editor_host, self)
         self.md_bar.configure(bg=c["panel"])

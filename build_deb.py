@@ -101,6 +101,7 @@ def build_binary() -> Path:
          "--specpath", str(work),
          "--add-data", f"{ROOT / 'assets' / 'icon.png'}:assets",
          "--add-data", f"{ROOT / 'assets' / 'logo.png'}:assets",
+         "--add-data", f"{ROOT / 'assets' / 'meaning.bin'}:assets",
          str(ROOT / "smart_notepad.py")], check=True)
     return work / "IntPad"
 
@@ -129,7 +130,7 @@ def main():
         ("control.tar.gz", tar_gz([("control", control, 0o644)])),
         ("data.tar.gz", tar_gz(files)),
     ])
-    name = f"intpad_{version}_{arch}.deb"
+    name = f"intpad++_{version}_{arch}.deb"
     (ROOT / "dist").mkdir(exist_ok=True)
     (ROOT / "dist" / name).write_bytes(deb)
 

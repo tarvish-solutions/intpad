@@ -1,0 +1,4 @@
+## 1.0.11
+- Smarter search: finds notes that match your meaning, even when the words differ.
+- New button design and tools: Find in Files, Function List, encodings and more.
+- Compare scrolls both sides together, and downloads are now named IntPad++.

@@ -8,7 +8,7 @@ import sys
 import time
 import tkinter as tk
 from pathlib import Path
-from tkinter import messagebox
+from intpad_ui import messagebox
 
 PAIRS = {"(": ")", "[": "]", "{": "}"}
 CLOSERS = {v: k for k, v in PAIRS.items()}
@@ -316,7 +316,8 @@ class EditFeatures:
     def watch_disk(self):
         """Offer to reload when another program changes the open file."""
         pane = self.active
-        if pane is not None and pane.path:
+        if (pane is not None and pane.path
+                and not getattr(pane, "monitoring", False)):
             now = self.disk_stamp(pane.path)
             if now and pane.disk_time and now != pane.disk_time:
                 pane.disk_time = now          # ask once per change
@@ -370,6 +371,7 @@ class EditFeatures:
             f"<{m}-Shift-T>": self.reopen_closed_tab,
             "<Control-space>": self.complete_word,
             "<F5>": self.insert_date_time,
+            **self.npp_shortcuts(),
         }
 
     def line_menu(self, parent):

@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP_VERSION="1.0.10"
+APP_VERSION="1.0.11"
 python3 -c "import tkinter" 2>/dev/null || {
   echo "Python Tk is missing. Install python3-tk (Debian/Ubuntu) or python3-tkinter (Fedora)."; exit 1; }
 
@@ -23,6 +23,7 @@ pyinstaller --noconfirm --clean --windowed \
   --name "IntPad" \
   --add-data "assets/icon.png:assets" \
   --add-data "assets/logo.png:assets" \
+  --add-data "assets/meaning.bin:assets" \
   smart_notepad.py
 
 echo "==> Packaging"
@@ -33,7 +34,7 @@ cp assets/icon.png "$OUT/intpad.png"
 cat > "$OUT/intpad.desktop" <<'DESK'
 [Desktop Entry]
 Type=Application
-Name=IntPad
+Name=IntPad++
 Comment=Smart notepad with natural-language search
 Exec=@INSTALL@/IntPad/IntPad %F
 Icon=@INSTALL@/intpad.png
@@ -50,7 +51,7 @@ DEST="$HOME/.local/share/intpad"
 mkdir -p "$DEST" "$HOME/.local/share/applications"
 cp -R "$HERE/IntPad" "$HERE/intpad.png" "$DEST/"
 sed "s#@INSTALL@#$DEST#g" "$HERE/intpad.desktop" > "$HOME/.local/share/applications/intpad.desktop"
-echo "Installed. Find IntPad in your applications menu."
+echo "Installed. Find IntPad++ in your applications menu."
 INST
 chmod +x "$OUT/install.sh" "$OUT/IntPad/IntPad"
 tar -C dist -czf "dist/IntPad-${APP_VERSION}-linux.tar.gz" "IntPad-${APP_VERSION}-linux"

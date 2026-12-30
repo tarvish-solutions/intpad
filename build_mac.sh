@@ -4,8 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP_VERSION="1.0.10"
-DMG_NAME="IntPad-${APP_VERSION}.dmg"
+APP_VERSION="1.0.11"
+DMG_NAME="IntPad++-${APP_VERSION}.dmg"
 
 echo "==> Preparing Python environment"
 python3.14 -m venv .venv
@@ -15,16 +15,17 @@ pip install --upgrade pip pyinstaller pillow
 echo "==> Generating icons"
 python make_icon.py
 
-echo "==> Building IntPad.app"
+echo "==> Building IntPad++.app"
 pyinstaller --noconfirm --clean --windowed \
-  --name "IntPad" \
+  --name "IntPad++" \
   --icon "assets/icon.icns" \
   --add-data "assets/icon.png:assets" \
   --add-data "assets/logo.png:assets" \
+  --add-data "assets/meaning.bin:assets" \
   --osx-bundle-identifier com.intpad.notepad \
   smart_notepad.py
 
-# Let Finder offer IntPad for any file (Open With) incl. extensionless ones
+# Let Finder offer IntPad++ for any file (Open With) incl. extensionless ones
 /usr/libexec/PlistBuddy -c "Add :CFBundleDocumentTypes array" \
   -c "Add :CFBundleDocumentTypes:0 dict" \
   -c "Add :CFBundleDocumentTypes:0:CFBundleTypeName string Text" \
@@ -33,15 +34,15 @@ pyinstaller --noconfirm --clean --windowed \
   -c "Add :CFBundleDocumentTypes:0:LSItemContentTypes array" \
   -c "Add :CFBundleDocumentTypes:0:LSItemContentTypes:0 string public.data" \
   -c "Add :CFBundleDocumentTypes:0:LSItemContentTypes:1 string public.text" \
-  "dist/IntPad.app/Contents/Info.plist"
+  "dist/IntPad++.app/Contents/Info.plist"
 if [ -n "${INTPAD_SIGN_ID:-}" ]; then
   echo "==> Signing with Developer ID (hardened runtime)"
   codesign --force --deep --options runtime --timestamp \
-    --sign "$INTPAD_SIGN_ID" "dist/IntPad.app"
-  codesign --verify --deep --strict "dist/IntPad.app"
+    --sign "$INTPAD_SIGN_ID" "dist/IntPad++.app"
+  codesign --verify --deep --strict "dist/IntPad++.app"
 else
   echo "==> No INTPAD_SIGN_ID set: ad-hoc signing (macOS will warn on other Macs)"
-  codesign --force --deep --sign - "dist/IntPad.app"
+  codesign --force --deep --sign - "dist/IntPad++.app"
 fi
 
 # ---------------------------------------------------------------------------
@@ -50,30 +51,30 @@ fi
 # creating the DMG so the bundled app carries the signature.
 #
 #   codesign --deep --force --options runtime \
-#     --sign "Developer ID Application: YOUR NAME (TEAMID)" "dist/IntPad.app"
+#     --sign "Developer ID Application: YOUR NAME (TEAMID)" "dist/IntPad++.app"
 #
 # After creating the DMG, notarize and staple it:
 #
-#   xcrun notarytool submit "dist/IntPad-1.0.10.dmg" \
+#   xcrun notarytool submit "dist/IntPad++-1.0.11.dmg" \
 #     --apple-id "you@example.com" --team-id "TEAMID" \
 #     --password "app-specific-password" --wait
-#   xcrun stapler staple "dist/IntPad-1.0.10.dmg"
+#   xcrun stapler staple "dist/IntPad++-1.0.11.dmg"
 # ---------------------------------------------------------------------------
 
 echo "==> Building DMG"
 if command -v create-dmg >/dev/null 2>&1; then
   create-dmg \
-    --volname "IntPad" \
+    --volname "IntPad++" \
     --window-size 660 420 \
     --icon-size 120 \
-    --icon "IntPad.app" 170 180 \
+    --icon "IntPad++.app" 170 180 \
     --app-drop-link 490 180 \
-    "dist/${DMG_NAME}" "dist/IntPad.app" || true
+    "dist/${DMG_NAME}" "dist/IntPad++.app" || true
 else
   STAGE="$(mktemp -d)"
-  cp -R "dist/IntPad.app" "$STAGE/"
-  ln -s /Applications "$STAGE/Applications"     # drag IntPad onto Applications
-  hdiutil create -volname "IntPad" -srcfolder "$STAGE" \
+  cp -R "dist/IntPad++.app" "$STAGE/"
+  ln -s /Applications "$STAGE/Applications"     # drag IntPad++ onto Applications
+  hdiutil create -volname "IntPad++" -srcfolder "$STAGE" \
     -ov -format UDZO "dist/${DMG_NAME}"
   rm -rf "$STAGE"
 fi
@@ -88,4 +89,4 @@ if [ -n "${INTPAD_SIGN_ID:-}" ] && [ -n "${INTPAD_NOTARY_PROFILE:-}" ]; then
 else
   echo "Tip: set INTPAD_SIGN_ID and INTPAD_NOTARY_PROFILE to sign + notarize (see SIGNING.md)"
 fi
-echo "Done: dist/IntPad.app and dist/${DMG_NAME}"
+echo "Done: dist/IntPad++.app and dist/${DMG_NAME}"

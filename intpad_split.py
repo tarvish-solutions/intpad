@@ -6,6 +6,7 @@ position. It can show the current tab again or any other open tab.
 SplitFeatures is mixed into the main application class.
 """
 import tkinter as tk
+from intpad_ui import PillButton
 
 
 class PeerText(tk.Text):
@@ -119,8 +120,8 @@ class SplitFeatures:
 
         head = tk.Frame(box, bg=c["panel_alt"])
         head.pack(side=tk.TOP, fill=tk.X)
-        picker = tk.Label(head, bg=c["panel_alt"], fg=c["text"],
-                          cursor="hand2", font=(self.ui_font, 10), padx=10)
+        picker = PillButton(head, "", None, (self.ui_font, 10), c, "ghost",
+                            "panel_alt", padx=10, pady=3)
         menu = tk.Menu(picker, tearoff=0)
 
         def fill():
@@ -129,15 +130,16 @@ class SplitFeatures:
                 menu.add_command(
                     label=pane.title(),
                     command=lambda p=pane: self.split(self.split_mode, p))
-        def popup(event):
+        def popup():
             fill()
-            menu.tk_popup(event.x_root, event.y_root)
-        picker.bind("<Button-1>", popup)
-        picker.pack(side=tk.LEFT)
-        close = tk.Label(head, text="\u2715", bg=c["panel_alt"], fg=c["muted"],
-                         cursor="hand2", padx=10, font=(self.ui_font, 10))
-        close.pack(side=tk.RIGHT)
-        close.bind("<Button-1>", lambda e: self.close_split())
+            menu.tk_popup(picker.winfo_rootx(),
+                          picker.winfo_rooty() + picker.winfo_height())
+        picker.command = popup
+        picker.pack(side=tk.LEFT, padx=4, pady=2)
+        close = PillButton(head, "\u2715", self.close_split,
+                           (self.ui_font, 10), c, "ghost", "panel_alt",
+                           padx=7, pady=3)
+        close.pack(side=tk.RIGHT, padx=4, pady=2)
         self.split_head = (head, picker, close, sash)
 
         view = self.split_view = self.view_class(self, source)
@@ -161,9 +163,9 @@ class SplitFeatures:
         self.split_box.configure(bg=c["panel"])
         sash.configure(bg=c["border"])
         head.configure(bg=c["panel_alt"])
-        picker.configure(bg=c["panel_alt"], fg=c["text"],
-                         text=self.split_view.doc.title() + "  \u25be")
-        close.configure(bg=c["panel_alt"], fg=c["muted"])
+        picker.recolor(c)
+        picker.set_text(self.split_view.doc.title() + "  \u25be")
+        close.recolor(c)
 
     def _drag_sash(self, e):
         host = self.editor_host

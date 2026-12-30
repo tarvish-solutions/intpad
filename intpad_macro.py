@@ -6,7 +6,7 @@ MacroFeatures is mixed into the main application class.
 """
 import sys
 import tkinter as tk
-from tkinter import messagebox
+from intpad_ui import messagebox
 
 from intpad_widgets import ask_number, ask_text
 

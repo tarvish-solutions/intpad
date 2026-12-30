@@ -6,7 +6,7 @@ app's colours (macOS most of all), so these are drawn on canvases.
 import tkinter as tk
 from tkinter import font as tkfont
 
-from intpad_ui import HAND, PillButton, round_rect
+from intpad_ui import HAND, PillButton, button_look, surface
 
 
 class Check(tk.Canvas):
@@ -50,18 +50,23 @@ class Check(tk.Canvas):
         c, mid = self.c, self._h / 2
         self.delete("all")
         on = self.checked()
-        fill = c["accent"] if on else c["panel"]
-        line = c["accent"] if on or self.focus_get() is self else c["control"]
         radio = self.value is not None
-        round_rect(self, 2, mid - 8, 18, mid + 8, 8 if radio else 4, fill, line,
-                   c[self.bg_key])
+        bg = c[self.bg_key]
+        face, _fg = button_look(c, "accent" if on else "soft", "normal", bg)
+        top, bottom, edge, shadow, gloss = face
+        if not on:
+            edge = c["control"]
+        if self.focus_get() is self:
+            edge = c["accent"]
+        ink, marks = c["accent_text"], ()
         if on and radio:
-            self.create_oval(7, mid - 3, 13, mid + 3, fill=c["accent_text"],
-                             outline="")
+            marks = ((10, 9.5, 10, 9.5, 7, ink),)
         elif on:
-            self.create_line(6, mid, 9, mid + 3, 14, mid - 4, width=2,
-                             fill=c["accent_text"], capstyle="round",
-                             joinstyle="round")
+            marks = ((5.5, 9.8, 8.6, 12.8, 2, ink),
+                     (8.6, 12.8, 14.6, 6.4, 2, ink))
+        self._box = surface(self, 20, 21, 9 if radio else 5, top, bottom, edge,
+                            bg, shadow, gloss, marks)
+        self.create_image(0, int(mid - 10), image=self._box, anchor="nw")
         self.create_text(24, mid, text=self.text, anchor="w", fill=c["text"],
                          font=self._font)
 

@@ -78,7 +78,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: unsigned-installer
-          path: dist/IntPad-Setup.exe
+          path: dist/IntPad++-Setup.exe
           if-no-files-found: error
       - name: Sign the installer
         if: env.SIGN == 'true'
@@ -96,8 +96,8 @@ jobs:
         if: env.SIGN == 'true'
         shell: pwsh
         run: |
-          Copy-Item signed/installer/IntPad-Setup.exe dist/IntPad-Setup.exe -Force
-          foreach ($file in 'build/windows/IntPad/IntPad.exe', 'dist/IntPad-Setup.exe') {
+          Copy-Item signed/installer/IntPad++-Setup.exe dist/IntPad++-Setup.exe -Force
+          foreach ($file in 'build/windows/IntPad/IntPad.exe', 'dist/IntPad++-Setup.exe') {
             $status = (Get-AuthenticodeSignature $file).Status
             if ($status -ne 'Valid') { throw "Windows does not trust the signature on $file ($status)" }
           }
@@ -105,7 +105,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: IntPad-windows
-          path: dist/IntPad-Setup.exe
+          path: dist/IntPad++-Setup.exe
           if-no-files-found: error
 
   # Built on the oldest supported Ubuntu, so it also runs on newer ones.
@@ -123,7 +123,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: IntPad-ubuntu
-          path: dist/intpad_*.deb
+          path: dist/intpad++_*.deb
           if-no-files-found: error
 
   # A fresh machine, with nothing installed for the app beforehand.
@@ -140,7 +140,7 @@ jobs:
       - name: Install it and check that the app opens
         run: |
           sudo apt-get update
-          sudo apt-get install -y ./intpad_*.deb xvfb xdotool
+          sudo apt-get install -y ./intpad++_*.deb xvfb xdotool
           xvfb-run -a bash -c 'intpad & timeout 90 xdotool search --sync --onlyvisible --name IntPad'
 
   macos:
@@ -155,7 +155,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: IntPad-macos
-          path: dist/IntPad-*.dmg
+          path: dist/IntPad++-*.dmg
           if-no-files-found: error
 
   # Windows and Linux are published at once: a shortage of Mac machines on
@@ -167,6 +167,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: IntPad-windows
@@ -179,10 +180,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: >
-          gh release create "$GITHUB_REF_NAME" files/* --verify-tag
-          --title "IntPad++ ${GITHUB_REF_NAME#v}"
-          --notes "Windows: run the setup. Linux: sudo apt install ./the .deb file. macOS: open the disk image. No Python needed. These builds are not code signed yet, so Windows and macOS may warn before opening them."
+        run: |
+          # "What's new" comes from the file the website shows.
+          awk -v v="## ${GITHUB_REF_NAME#v}" '
+            { sub(/\r$/, "") } $0 == v { on = 1; next } /^## / { on = 0 } on
+          ' site/release-notes.txt > notes.md
+          grep -q . notes.md || { echo "Add this version to site/release-notes.txt"; exit 1; }
+          printf '\n%s\n' "Windows: run the setup. Linux: sudo apt install ./the .deb file. macOS: open the disk image. No Python needed. These builds are not code signed yet, so Windows and macOS may warn before opening them." >> notes.md
+          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --title "IntPad++ ${GITHUB_REF_NAME#v}" --notes-file notes.md
 
   release-macos:
     if: startsWith(github.ref, 'refs/tags/v')

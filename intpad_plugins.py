@@ -8,7 +8,8 @@ import shutil
 import tkinter as tk
 import traceback
 from pathlib import Path
-from tkinter import filedialog, messagebox
+from tkinter import filedialog
+from intpad_ui import messagebox
 
 # Listed so the packaged app carries them: plugins are loaded at run time, so
 # the build cannot see what they import.

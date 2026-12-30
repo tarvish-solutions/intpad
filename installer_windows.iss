@@ -2,7 +2,7 @@
 ; build_windows.ps1 builds the app folder and then runs this script.
 
 #define AppName "IntPad++"
-#define AppVersion "1.0.10"
+#define AppVersion "1.0.11"
 #define AppPublisher "Vikas"
 #define AppExe "IntPad.exe"
 
@@ -12,13 +12,13 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#AppPublisher}
-VersionInfoVersion=1.0.10.0
-VersionInfoDescription=IntPad - Notepad++ style editor with smart search
+VersionInfoVersion=1.0.11.0
+VersionInfoDescription=IntPad++ - Notepad++ style editor with smart search
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 OutputDir=dist
-OutputBaseFilename=IntPad-Setup
+OutputBaseFilename=IntPad++-Setup
 SetupIconFile=assets\icon.ico
 UninstallDisplayIcon={app}\{#AppExe}
 Compression=lzma2

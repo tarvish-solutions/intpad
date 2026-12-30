@@ -8,7 +8,7 @@ ColumnFeatures is mixed into the main application class.
 import sys
 import tkinter as tk
 import tkinter.font as tkfont
-from tkinter import messagebox
+from intpad_ui import messagebox
 
 from intpad_ui import PillButton
 from intpad_widgets import Check, entry

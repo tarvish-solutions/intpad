@@ -29,7 +29,9 @@ from collections import Counter
 from pathlib import Path
 import tkinter as tk
 from smart_engine import SmartIndex
-from intpad_ui import (PillButton, HistoryDialog, SegControl, RoundedField, round_rect,
+from intpad_npp import NppFeatures, detect_encoding, encoding_name
+from intpad_ui import (messagebox, surface, button_look,
+                       PillButton, HistoryDialog, SegControl, RoundedField, round_rect,
                       FillDialog, SlimScrollbar, TabPill, HAND, WelcomeWindow)
 from intpad_versions import VersionStore
 from intpad_edit import EditFeatures
@@ -44,10 +46,10 @@ from intpad_widgets import Check, ask_number, entry
 from intpad_tools import (find_secrets, mask_secrets, find_placeholders,
                          fill_placeholders, clean_paste, topic_words)
 import tkinter.font as tkfont
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, ttk
 
 APP_NAME = "IntPad++"
-APP_VERSION = "1.0.10"
+APP_VERSION = "1.0.11"
 APP_TAGLINE = "IntPad++ - notes that understand what you mean"
 DEV_NAME = "Vikas"
 
@@ -933,9 +935,12 @@ class EditorPane(tk.Frame):
         cv.delete("all")
         cv.configure(bg=c["editor_bg"])
         hot = st in ("hover", "done")
-        round_rect(cv, 1, 1, 25, 21, 7,
-                   c["accent"] if st == "hover" else c["panel_alt"],
-                   c["accent"] if hot else c["border"], c["editor_bg"])
+        face, _fg = button_look(c, "accent" if st == "hover" else "soft",
+                                "normal", c["editor_bg"])
+        top, bottom, edge, shadow, gloss = face
+        cv._face = surface(cv, 26, 23, 7, top, bottom, edge, c["editor_bg"],
+                           shadow, gloss)
+        cv.create_image(0, 0, image=cv._face, anchor="nw")
         fg = c["accent_text"] if st == "hover" else c["muted"]
         if st == "done":
             cv.create_text(13, 11, text="\u2713", fill=c["accent"],
@@ -944,7 +949,7 @@ class EditorPane(tk.Frame):
             cv.create_rectangle(8, 5, 16, 14, outline=fg)
             cv.create_rectangle(11, 8, 19, 17, outline=fg,
                                 fill=c["accent"] if st == "hover"
-                                else c["panel_alt"])
+                                else "")
 
     def _cancel_chip_hide(self):
         if self._chip_job:
@@ -1039,11 +1044,9 @@ class EditorPane(tk.Frame):
         tk.Label(self.banner, text=message, bg=c["selection"], fg=c["text"],
                  font=(self.app.ui_font, 10), padx=16, pady=8
                  ).pack(side=tk.LEFT)
-        close = tk.Label(self.banner, text="\u2715", bg=c["selection"],
-                         fg=c["muted"], font=(self.app.ui_font, 11), padx=12,
-                         cursor=HAND)
-        close.pack(side=tk.RIGHT)
-        close.bind("<Button-1>", lambda e: self.hide_banner())
+        PillButton(self.banner, "\u2715", self.hide_banner,
+                   (self.app.ui_font, 10), c, "ghost", "selection",
+                   padx=8, pady=3).pack(side=tk.RIGHT, padx=(4, 8))
         for label, cmd, kind in reversed(actions):
             def run(cmd=cmd):
                 self.hide_banner()
@@ -1588,12 +1591,13 @@ class _DockShim:
         self.app.seg.select(0 if frame is self.app.smart_tab else 1)
 
 
-class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
+class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
                 PluginFeatures, CompareFeatures,
                 FormatFeatures, MarkdownFeatures):
     def __init__(self, root: tk.Tk):
         self.root = root
         self.config = load_config()
+        messagebox.app = self
         self.theme_mode = self.config.get("theme_mode", "system")
         if self.theme_mode not in ("system", "light", "dark"):
             self.theme_mode = "system"
@@ -1833,14 +1837,10 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
         self._empty_visible = show
 
     def _row(self, parent, text, action):
-        c = self.colors()
-        row = tk.Label(parent, text=text, anchor="w", justify="left",
-                       bg=c["panel_alt"], fg=c["text"], font=(self.ui_font, 11),
-                       padx=14, pady=9, cursor=HAND)
-        row.pack(fill=tk.X, pady=3)
-        row.bind("<Enter>", lambda e: row.configure(bg=c["selection"]))
-        row.bind("<Leave>", lambda e: row.configure(bg=c["panel_alt"]))
-        row.bind("<Button-1>", lambda e: action())
+        row = PillButton(parent, text, action, (self.ui_font, 11),
+                         self.colors(), "soft", "panel", padx=14, pady=8,
+                         anchor="w")
+        row.pack(fill=tk.X, pady=2)
         return row
 
     def _fill_query(self, text, run=False, cursor_back=0):
@@ -1895,17 +1895,16 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
             row = tk.Frame(wrap, bg=c["panel"])
             row.pack(anchor="w", pady=2)
             for word in topics:
-                chip = tk.Label(row, text=word, bg=c["selection"], fg=c["accent"],
-                                font=(self.ui_font, 10, "bold"), padx=10,
-                                pady=4, cursor=HAND)
-                width = len(word) * 8 + 26
+                chip = PillButton(
+                    row, word, lambda w=word: self._fill_query(w, True),
+                    (self.ui_font, 10), c, "chip", "panel", padx=10, pady=3)
+                width = chip.winfo_reqwidth()
                 if x + width > 320:
                     row = tk.Frame(wrap, bg=c["panel"])
                     row.pack(anchor="w", pady=2)
                     x = 0
                 chip.pack(side=tk.LEFT, padx=(0, 6))
                 x += width + 6
-                chip.bind("<Button-1>", lambda e, w=word: self._fill_query(w, True))
         elif not none_mode:
             tk.Label(f, text="Add a folder of notes (File \u25b8 Add Folder to "
                               "Library) and your topics will appear here.",
@@ -2272,14 +2271,14 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
 
         self.wrap_pill = PillButton(
             self.statusbar, "Wrap: On", self.flip_wrap, (self.ui_font, 9),
-            c, "tool", "panel_alt", padx=12, pady=3)
+            c, "ghost", "panel_alt", padx=12, pady=3)
         self.wrap_pill.pack(side=tk.LEFT, padx=(8, 2), pady=4)
         self._pills.append(self.wrap_pill)
         self._tooltips.append(Tooltip(
             self.wrap_pill, "Wrap long lines so nothing scrolls sideways"))
         self.secret_pill = PillButton(
             self.statusbar, "\u26a0 secrets", self._secret_menu,
-            (self.ui_font, 9), c, "tool", "panel_alt", padx=12, pady=3)
+            (self.ui_font, 9), c, "ghost", "panel_alt", padx=12, pady=3)
         self._pills.append(self.secret_pill)
         self.status_label.pack(side=tk.LEFT, fill=tk.X, expand=True)
 
@@ -2451,8 +2450,8 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
                                   command=self.toggle_dock)
         view_menu.add_separator()
         for label, mode in (("Markdown: Code", "code"),
-                            ("Markdown: Preview", "preview"),
-                            ("Markdown: Side by Side", "split")):
+                            ("Markdown: Side by Side", "split"),
+                            ("Markdown: Markdown Only", "preview")):
             view_menu.add_command(
                 label=label,
                 command=lambda m=mode: self.set_markdown_mode(m))
@@ -2473,6 +2472,7 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
                 command=lambda m=mode: self.set_theme_mode(m))
         view_menu.add_cascade(label="Appearance", menu=appearance)
         menubar.add_cascade(label="View", menu=view_menu)
+        self.npp_menus(file_menu, edit_menu, search_menu, view_menu)
 
         lang_menu = tk.Menu(menubar, tearoff=0)
         names = ["Plain Text", "HTML", "XML", "Markdown"] + sorted(LANGUAGE_DEFS)
@@ -2815,9 +2815,11 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
                         "This file looks binary and may show garbled "
                         "text.\n\nOpen it anyway?"):
                     return None
-            eol = detect_eol(raw)
+            # UTF-16 puts a zero byte between CR and LF: look at the text
+            eol = detect_eol(decode_bytes(raw).encode("utf-8"))
             text = self.read_text_file(p, raw)
             pane = EditorPane(self, path=str(p), text=text, eol=eol)
+            pane.encoding = detect_encoding(raw)
             # a Markdown file opens ready to read; "Code" is one click away
             if pane.language == "Markdown" and text.strip() and not line:
                 pane.md_mode = "preview"
@@ -2890,7 +2892,13 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
             pass
         try:
             Path(path).parent.mkdir(parents=True, exist_ok=True)
-            with open(path, "w", encoding="utf-8", newline="") as f:
+            encoding = getattr(pane, "encoding", "utf-8")
+            try:
+                data.encode(encoding)
+            except UnicodeEncodeError:  # keep every character the user typed
+                encoding = pane.encoding = "utf-8"
+                self.status("Saved as UTF-8: ANSI cannot hold some characters")
+            with open(path, "w", encoding=encoding, newline="") as f:
                 f.write(data)
         except Exception as exc:
             messagebox.showerror("Save failed", str(exc))
@@ -3184,12 +3192,10 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
             tk.Label(self.smart_chips, text="Add to search:", bg=c["panel"],
                      fg=c["muted"], font=(self.ui_font, 9)).pack(side=tk.LEFT)
         for word in chips:
-            lbl = tk.Label(self.smart_chips, text=word, bg=c["selection"],
-                           fg=c["accent"], font=(self.ui_font, 9, "bold"),
-                           padx=9, pady=3,
-                           cursor=HAND)
-            lbl.pack(side=tk.LEFT, padx=(5, 0))
-            lbl.bind("<Button-1>", lambda e, w=word: self._refine_with(w))
+            PillButton(self.smart_chips, word,
+                       lambda w=word: self._refine_with(w), (self.ui_font, 9),
+                       c, "chip", "panel", padx=9, pady=2
+                       ).pack(side=tk.LEFT, padx=(5, 0))
 
     def _refine_with(self, word):
         base = self.smart_var.get().strip()
@@ -3279,13 +3285,13 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
 
         btns = tk.Frame(popup, bg=c["panel"])
         btns.pack(fill=tk.X, padx=16, pady=(0, 14))
-        ttk.Button(btns, text="Open hit", style="Accent.TButton",
-                   command=self.open_smart_result).pack(side=tk.LEFT)
-        ttk.Button(btns, text="Show in folder", style="Ghost.TButton",
-                   command=lambda: reveal_in_file_manager(r["source"])
-                   ).pack(side=tk.LEFT, padx=6)
-        ttk.Button(btns, text="Close", style="Ghost.TButton",
-                   command=popup.destroy).pack(side=tk.RIGHT)
+        for text, command, kind, side in (
+                ("Open hit", self.open_smart_result, "accent", tk.LEFT),
+                ("Show in folder",
+                 lambda: reveal_in_file_manager(r["source"]), "soft", tk.LEFT),
+                ("Close", popup.destroy, "ghost", tk.RIGHT)):
+            PillButton(btns, text, command, (self.ui_font, 10), c, kind,
+                       "panel", padx=16, pady=7).pack(side=side, padx=(0, 8))
         popup.bind("<Escape>", lambda e: popup.destroy())
 
     def reveal_smart_result(self):
@@ -3717,7 +3723,7 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
         pill = getattr(self, "wrap_pill", None)
         if pill:
             on = self.wrap_enabled
-            pill.kind = "accent" if on else "tool"
+            pill.kind = "accent" if on else "ghost"
             pill.set_text("Wrap: On" if on else "Wrap: Off")
 
     def toggle_wrap(self):
@@ -3842,7 +3848,7 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
         self.lines_var.set(f"Lines {content.count(chr(10)) + 1}")
         self.eol_var.set(pane.eol)
         self.lang_status_var.set(pane.language)
-        self.enc_var.set("UTF-8")
+        self.enc_var.set(encoding_name(getattr(pane.doc, "encoding", "utf-8")))
 
     def go_to_line(self):
         if self.active is None:

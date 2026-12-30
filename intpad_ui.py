@@ -6,16 +6,14 @@ import time
 import tkinter as tk
 import tkinter.font as tkfont
 from functools import lru_cache
-from tkinter import messagebox
+from tkinter import messagebox as _native_box
 
 HAND = "pointinghand" if sys.platform == "darwin" else "hand2"
 
 
-# Tk on Windows and Linux draws canvas curves without anti-aliasing, so rounded
-# corners look jagged. There they are painted as small smoothed images instead.
-SMOOTH_WITH_IMAGES = sys.platform != "darwin"
-
-
+# Tk smooths canvas curves differently on every platform (and not at all on
+# Windows and Linux), so every rounded shape is painted as a smoothed image.
+# That makes Mac, Windows and Linux look the same.
 @lru_cache(maxsize=512)
 def _corner(r, bw, fill, outline, bg):
     """Pixel rows of an anti-aliased top-left corner of radius r."""
@@ -40,25 +38,8 @@ def _corner(r, bw, fill, outline, bg):
     return rows
 
 
-def rounded_points(x1, y1, x2, y2, r, steps=12):
-    """Outline of a rounded rectangle, clockwise from the top-left corner."""
-    r = max(0, min(r, (x2 - x1) / 2, (y2 - y1) / 2))
-    points = []
-    for cx, cy, start in ((x1 + r, y1 + r, 180), (x2 - r, y1 + r, 270),
-                          (x2 - r, y2 - r, 0), (x1 + r, y2 - r, 90)):
-        for i in range(steps + 1):
-            angle = math.radians(start + 90 * i / steps)
-            points += [cx + r * math.cos(angle), cy + r * math.sin(angle)]
-    return points
-
-
 def round_rect(cv, x1, y1, x2, y2, r, fill, outline, bg, width=1, tags=()):
     """Draw a rounded rectangle on canvas cv, which sits on colour bg."""
-    if not SMOOTH_WITH_IMAGES:
-        # macOS smooths polygons itself, so trace real quarter circles. (Tk's
-        # smooth=True spline gives lopsided, pinched corners.)
-        return cv.create_polygon(rounded_points(x1, y1, x2, y2, r), fill=fill,
-                                 outline=outline, width=width, tags=tags)
     x1, y1, x2, y2 = (int(round(v)) for v in (x1, y1, x2, y2))
     w, h = max(1, x2 - x1), max(1, y2 - y1)
     r = max(0, min(int(round(r)), w // 2, h // 2))
@@ -95,38 +76,186 @@ def _mix(a, b, t):
     return "#%02x%02x%02x" % tuple(int(x + (y - x) * t) for x, y in zip(ra, rb))
 
 
-class PillButton(tk.Canvas):
-    """Rounded, hover-aware button drawn on a canvas.
+WHITE, BLACK = "#ffffff", "#000000"
 
-    kind: 'tool' (quiet), 'accent' (filled, primary), 'soft' (filled,
-    secondary), 'ghost' (muted text).
+
+def ui_scale(widget):
+    """How much larger than 96 dpi the screen draws."""
+    return max(1.0, widget.winfo_fpixels("1i") / 96)
+
+
+def text_lift(widget, font):
+    """How far above its line box's middle a label's capitals look centred.
+
+    Tk centres the whole line box, but most fonts leave more room above the
+    capitals than below the baseline, so centred labels look low.
+    """
+    size = font.actual("size")
+    em = -size if size < 0 else widget.winfo_fpixels(f"{size}p")
+    ascent, line = font.metrics("ascent"), font.metrics("linespace")
+    return round(ascent - .36 * em - line / 2)
+
+
+def surface(cv, w, h, radius, top, bottom, edge, bg, shadow=0.0, gloss=0.0,
+            strokes=()):
+    """A smooth raised surface as an image: the face of every button.
+
+    A rounded rectangle one pixel inside w x h with a top-to-bottom gradient, a
+    1px edge, a light line under its top edge (gloss) and a soft shadow below.
+    strokes adds round-ended lines, (x1, y1, x2, y2, width, colour).
+    """
+    key = (w, h, radius, top, bottom, edge, bg, shadow, gloss, strokes)
+    root = cv._root()
+    cache = getattr(root, "_surfaces", None)
+    if cache is None or len(cache) > 800:
+        cache = root._surfaces = {}
+    if key in cache:
+        return cache[key]
+
+    def rgb(color):
+        return [v >> 8 for v in cv.winfo_rgb(color)]
+
+    def mix(a, b, t):
+        return [x + (y - x) * t for x, y in zip(a, b)]
+
+    def clamp(v):
+        return 0.0 if v < 0 else 1.0 if v > 1 else v
+
+    ctop, cbottom, cedge, cbg = rgb(top), rgb(bottom), rgb(edge), rgb(bg)
+    white, black = rgb(WHITE), rgb(BLACK)
+    lines = [(s[:5], rgb(s[5])) for s in strokes]
+    x1, y1, x2, y2 = 1, 1, w - 1, h - 2
+    r = max(0.0, min(radius, (x2 - x1) / 2, (y2 - y1) / 2))
+
+    def outside(x, y):
+        """Distance from the rounded rectangle; negative means inside."""
+        qx = abs(x - (x1 + x2) / 2) - (x2 - x1) / 2 + r
+        qy = abs(y - (y1 + y2) / 2) - (y2 - y1) / 2 + r
+        return (math.hypot(max(qx, 0), max(qy, 0))
+                + min(max(qx, qy), 0) - r)
+
+    def pixel(px, py):
+        x, y = px + .5, py + .5
+        color = cbg
+        d = outside(x, y)
+        if shadow:
+            soft = clamp(1 - (outside(x, y - 1.2) + .8) / 2.4)
+            color = mix(color, black, shadow * soft)
+        cover = clamp(.5 - d)
+        if cover:
+            face = mix(ctop, cbottom, clamp((y - y1) / max(1, y2 - y1)))
+            if gloss and outside(x, y - 1) > -1:
+                face = mix(face, white, gloss)
+            face = mix(face, cedge, clamp(d + 1.5))
+            color = mix(color, face, cover)
+        for (ax, ay, bx, by, width), ink in lines:
+            dx, dy = bx - ax, by - ay
+            t = clamp(((x - ax) * dx + (y - ay) * dy) / ((dx * dx + dy * dy) or 1))
+            near = math.hypot(x - ax - t * dx, y - ay - t * dy) - width / 2
+            color = mix(color, ink, clamp(.5 - near))
+        return "#%02x%02x%02x" % tuple(round(v) for v in color)
+
+    rows = []
+    # Without strokes both ends mirror each other and the middle is one colour
+    # per row, so only the left corner needs working out.
+    edge_cols = int(r) + 3
+    for py in range(h):
+        if lines or w <= 2 * edge_cols + 1:
+            row = [pixel(px, py) for px in range(w)]
+        else:
+            left = [pixel(px, py) for px in range(edge_cols)]
+            middle = [pixel(edge_cols, py)] * (w - 2 * edge_cols)
+            row = left + middle + left[::-1]
+        rows.append("{%s}" % " ".join(row))
+    img = tk.PhotoImage(master=cv, width=w, height=h)
+    img.put(" ".join(rows))
+    cache[key] = img
+    return img
+
+
+def button_look(c, kind, state, bg):
+    """Colours of a button: (face, text colour). face is None when flat.
+
+    face holds the surface() arguments top, bottom, edge, shadow and gloss.
+    """
+    dark = sum(int(c["bg"][i:i + 2], 16) for i in (1, 3, 5)) < 384
+    if kind == "accent":
+        base = c["accent"]
+        if state == "press":
+            low = _mix(base, BLACK, .14)
+            return (low, low, _mix(base, BLACK, .30), 0.0, 0.0), c["accent_text"]
+        if state == "hover":
+            base = _mix(base, WHITE, .08)
+        return ((_mix(base, WHITE, .16), base, _mix(base, BLACK, .14),
+                 .40 if dark else .24, .26), c["accent_text"])
+    if kind == "chip":
+        base = c["selection"]
+        lift = {"normal": .30, "hover": .55, "press": 0}[state]
+        if dark:
+            lift *= .25
+        return ((_mix(base, WHITE, lift), base, _mix(base, c["accent"], .28),
+                 0.0 if state == "press" else .10, .10), 
+                c["text"] if dark else c["accent"])
+    if kind == "ghost" and state == "normal":
+        return None, c["muted"]
+    if dark:
+        lift = {"normal": (.15, .09), "hover": (.21, .14),
+                "press": (.07, .07)}[state]
+        edge = _mix(c["bg"], WHITE, .19 if state != "hover" else .28)
+        return ((_mix(c["bg"], WHITE, lift[0]), _mix(c["bg"], WHITE, lift[1]),
+                 edge, 0.0 if state == "press" else .40,
+                 0.0 if state == "press" else .07), c["text"])
+    if state == "press":
+        return (c["soft"], c["soft"], c["control"], 0.0, 0.0), c["text"]
+    edge = _mix(c["border"], c["control"], .35)
+    bottom = "#f3f3f8"
+    if state == "hover":
+        edge, bottom = _mix(c["border"], c["accent"], .42), c["soft"]
+    return (WHITE, bottom, edge, .11, 0.0), c["text"]
+
+
+class PillButton(tk.Canvas):
+    """The app's button: a smooth, softly raised rounded rectangle.
+
+    kind: 'accent' (primary), 'soft' and 'tool' (secondary), 'ghost' (flat
+    until hovered), 'chip' (a small tag). anchor='w' left-aligns the text for
+    full-width rows.
     """
 
     def __init__(self, parent, text, command, font, colors, kind="tool",
-                 bg_key="panel_alt", padx=14, pady=6):
+                 bg_key="panel_alt", padx=14, pady=6, anchor="center"):
         self._font = tkfont.Font(family=font[0], size=font[1],
                                  weight=font[2] if len(font) > 2 else "normal")
         self._bold = tkfont.Font(family=font[0], size=font[1], weight="bold")
-        self._padx = padx
+        self._padx, self._anchor = padx, anchor
         self.text, self.command, self.kind = text, command, kind
         self.bg_key, self.c = bg_key, colors
         self.state = "normal"
-        w = max(self._font.measure(text), self._bold.measure(text)) + 2 * padx
-        h = self._font.metrics("linespace") + 2 * pady
+        h = self._font.metrics("linespace") + 2 * pady + 3
+        w = self._natural(text, h)
         super().__init__(parent, width=w, height=h, highlightthickness=0,
                          bd=0, bg=colors[bg_key], cursor=HAND)
         self.bind("<Enter>", lambda e: self._set("hover"))
         self.bind("<Leave>", lambda e: self._set("normal"))
         self.bind("<ButtonPress-1>", lambda e: self._set("press"))
         self.bind("<ButtonRelease-1>", self._release)
+        self.bind("<Configure>", self._resized)
         self._pw, self._ph = w, h
         self.draw()
 
+    def _natural(self, text, height):
+        widest = max(self._font.measure(text), self._bold.measure(text))
+        return max(height, widest + 2 * self._padx)     # "+" stays square
+
+    def _resized(self, event):
+        if event.width > 1 and event.width != self._pw:
+            self._pw = event.width
+            self.draw()
+
     def set_text(self, text):
         self.text = text
-        w = max(self._font.measure(text), self._bold.measure(text)) + 2 * self._padx
-        self._pw = w
-        self.configure(width=w)
+        self._pw = self._natural(text, self._ph)
+        self.configure(width=self._pw)
         self.draw()
 
     def _set(self, state):
@@ -147,28 +276,104 @@ class PillButton(tk.Canvas):
     def draw(self):
         c, w, h = self.c, self._pw, self._ph
         self.delete("all")
-        if self.kind == "accent":
-            fill = {"normal": c["accent"], "hover": c["accent_hover"],
-                    "press": c["accent_hover"]}[self.state]
-            fg, font = c["accent_text"], self._bold
-        elif self.kind == "soft":
-            fill = c["soft"] if self.state == "normal" else c["selection"]
-            fg, font = c["text"], self._font
+        bg = c[self.bg_key]
+        face, fg = button_look(c, self.kind, self.state, bg)
+        if self.state != "normal" and self.kind == "ghost":
+            fg = c["text"]
+        if face:
+            top, bottom, edge, shadow, gloss = face
+            radius = (8 if h >= 28 * ui_scale(self) else 6) * ui_scale(self)
+            self._face = surface(self, w, h, radius, top, bottom, edge, bg,
+                                 shadow, gloss)
+            self.create_image(0, 0, image=self._face, anchor="nw")
+        font = self._bold if self.kind in ("accent", "chip") else self._font
+        y = (h - 1) // 2 - text_lift(self, font) + (self.state == "press")
+        x = self._padx if self._anchor == "w" else w / 2
+        self.create_text(x, y, text=self.text, fill=fg, font=font,
+                         anchor=self._anchor)
+
+
+class messagebox:
+    """Message boxes drawn with the app's own buttons.
+
+    The same calls as tkinter.messagebox, which is still used before the app
+    has told us its colours (messagebox.app).
+    """
+
+    app = None
+
+    @classmethod
+    def _ask(cls, name, title, message, buttons, cancel, parent):
+        app = cls.app
+        if app is None or not app.root.winfo_exists():
+            return getattr(_native_box, name)(title, message, parent=parent)
+        c, ui = app.colors(), app.ui_font
+        parent = (parent or app.root).winfo_toplevel()
+        win = tk.Toplevel(parent, bg=c["panel"], padx=24, pady=20)
+        win.title(title)
+        win.resizable(False, False)
+        if parent.winfo_viewable():
+            win.transient(parent)
+        tk.Label(win, text=title, bg=c["panel"], fg=c["text"], anchor="w",
+                 font=(ui, 14, "bold")).pack(fill=tk.X)
+        tk.Label(win, text=message, bg=c["panel"], fg=c["muted"], anchor="w",
+                 justify="left", wraplength=int(420 * ui_scale(win)),
+                 font=(ui, 11)).pack(fill=tk.X, pady=(8, 0))
+        answer = [cancel]
+
+        def choose(value):
+            answer[0] = value
+            win.destroy()
+
+        row = tk.Frame(win, bg=c["panel"])
+        row.pack(fill=tk.X, pady=(20, 0))
+        for i, (text, value) in reversed(list(enumerate(buttons))):
+            PillButton(row, text, lambda v=value: choose(v), (ui, 10), c,
+                       "accent" if i == 0 else "soft", "panel", padx=22,
+                       pady=7).pack(side=tk.RIGHT, padx=(8, 0))
+        win.bind("<Return>", lambda e: choose(buttons[0][1]))
+        win.bind("<Escape>", lambda e: choose(cancel))
+        win.protocol("WM_DELETE_WINDOW", lambda: choose(cancel))
+        win.update_idletasks()
+        width = max(win.winfo_reqwidth(), int(360 * ui_scale(win)))
+        height = win.winfo_reqheight()
+        if parent.winfo_viewable():
+            x = parent.winfo_rootx() + (parent.winfo_width() - width) // 2
+            y = parent.winfo_rooty() + (parent.winfo_height() - height) // 3
         else:
-            fill = {"normal": c[self.bg_key], "hover": c["border"],
-                    "press": c["selection"]}[self.state]
-            fg = c["muted"] if self.kind == "ghost" else c["text"]
-            if self.state != "normal":
-                fg = c["text"]
-            font = self._font
-        round_rect(self, 1, 1, w - 1, h - 1,
-                   button_radius(h / 2 - 1), fill, fill, c[self.bg_key])
-        self.create_text(w / 2, h / 2, text=self.text, fill=fg, font=font)
+            x = (win.winfo_screenwidth() - width) // 2
+            y = (win.winfo_screenheight() - height) // 3
+        win.geometry(f"{width}x{height}+{max(0, x)}+{max(0, y)}")
+        win.focus_force()
+        try:
+            win.grab_set()
+        except tk.TclError:
+            pass                    # another window holds the grab
+        win.wait_window()
+        return answer[0]
 
+    @classmethod
+    def showinfo(cls, title, message, parent=None):
+        cls._ask("showinfo", title, message, [("OK", "ok")], "ok", parent)
 
-def button_radius(radius):
-    """Buttons have square corners on macOS and rounded ones elsewhere."""
-    return 0 if sys.platform == "darwin" else radius
+    @classmethod
+    def showwarning(cls, title, message, parent=None):
+        cls._ask("showwarning", title, message, [("OK", "ok")], "ok", parent)
+
+    @classmethod
+    def showerror(cls, title, message, parent=None):
+        cls._ask("showerror", title, message, [("OK", "ok")], "ok", parent)
+
+    @classmethod
+    def askyesno(cls, title, message, parent=None):
+        return cls._ask("askyesno", title, message,
+                        [("Yes", True), ("No", False)], False, parent)
+
+    @classmethod
+    def askyesnocancel(cls, title, message, parent=None):
+        return cls._ask("askyesnocancel", title, message,
+                        [("Yes", True), ("No", False), ("Cancel", None)],
+                        None, parent)
 
 
 def _human_size(n):
@@ -377,16 +582,20 @@ class HistoryDialog:
 
 
 class SegControl(tk.Canvas):
-    """Equal-width segmented control (Apple style)."""
+    """Equal-width segmented control: a raised button sliding in a track."""
 
     def __init__(self, parent, labels, command, font, colors, bg_key="panel"):
         self.labels, self.command, self.c, self.bg_key = labels, command, colors, bg_key
-        self.sel = 0
+        self.sel, self.hover = 0, None
         self._font = tkfont.Font(family=font[0], size=font[1], weight="bold")
-        super().__init__(parent, height=34, highlightthickness=0, bd=0,
+        height = self._font.metrics("linespace") + 14
+        super().__init__(parent, height=height, highlightthickness=0, bd=0,
                          bg=colors[bg_key], cursor=HAND)
+        self._h = height
         self.bind("<Configure>", lambda e: self.draw())
         self.bind("<ButtonPress-1>", self._click)
+        self.bind("<Motion>", lambda e: self._over(self._at(e.x)))
+        self.bind("<Leave>", lambda e: self._over(None))
 
     def select(self, i, fire=False):
         self.sel = i
@@ -394,10 +603,17 @@ class SegControl(tk.Canvas):
         if fire and self.command:
             self.command(i)
 
-    def _click(self, e):
+    def _at(self, x):
         n = len(self.labels)
-        i = min(n - 1, max(0, int(e.x / max(self.winfo_width(), 1) * n)))
-        self.select(i, True)
+        return min(n - 1, max(0, int(x / max(self.winfo_width(), 1) * n)))
+
+    def _over(self, i):
+        if i != self.hover:
+            self.hover = i
+            self.draw()
+
+    def _click(self, e):
+        self.select(self._at(e.x), True)
 
     def recolor(self, colors):
         self.c = colors
@@ -405,21 +621,28 @@ class SegControl(tk.Canvas):
         self.draw()
 
     def draw(self):
-        c, w, h = self.c, max(self.winfo_width(), 60), 34
+        c, h = self.c, self._h
+        w = max(self.winfo_width(), 60)
         self.delete("all")
-        round_rect(self, 1, 1, w - 1, h - 1, button_radius(10), c["panel_alt"],
-                   c["panel_alt"],
-                   c[self.bg_key])
-        n = len(self.labels)
-        seg = (w - 6) / n
-        x1 = 3 + self.sel * seg
-        round_rect(self, x1, 3, x1 + seg, h - 3, button_radius(8), c["panel"],
-                   c["border"],
-                   c["panel_alt"])
+        scale = ui_scale(self)
+        track = _mix(c[self.bg_key], c["text"], .065)
+        self._track = surface(self, w, h, 10 * scale, track, track,
+                              _mix(c[self.bg_key], c["text"], .11),
+                              c[self.bg_key])
+        self.create_image(0, 0, image=self._track, anchor="nw")
+        seg = (w - 8) / len(self.labels)
+        face, _fg = button_look(c, "soft", "normal", track)
+        top, bottom, edge, shadow, gloss = face
+        self._thumb = surface(self, int(seg), h - 6, 7 * scale, top, bottom,
+                              edge, track, shadow, gloss)
+        self.create_image(int(4 + self.sel * seg), 3, image=self._thumb,
+                          anchor="nw")
         for i, text in enumerate(self.labels):
-            self.create_text(3 + seg * (i + .5), h / 2, text=text,
+            lit = i == self.sel or i == self.hover
+            y = (h - 2) // 2 - text_lift(self, self._font)
+            self.create_text(4 + seg * (i + .5), y, text=text,
                              font=self._font,
-                             fill=c["text"] if i == self.sel else c["muted"])
+                             fill=c["text"] if lit else c["muted"])
 
 
 class RoundedField(tk.Canvas):
@@ -718,7 +941,16 @@ class TabPill(tk.Canvas):
             fill, line, fg = c["border"], c["border"], c["text"]
         else:
             fill, line, fg = c[self.bg_key], c[self.bg_key], c["muted"]
-        round_rect(self, 1, 2, w - 1, h - 2, 9, fill, line, c[self.bg_key])
+        if self.active:
+            face, _fg = button_look(c, "soft", "normal", c[self.bg_key])
+            top, bottom, edge, shadow, gloss = face
+            fill = bottom
+        else:
+            top = bottom = edge = fill
+            shadow = gloss = 0.0
+        self._face = surface(self, w, h, 8 * ui_scale(self), top, bottom, edge,
+                             c[self.bg_key], shadow, gloss)
+        self.create_image(0, 0, image=self._face, anchor="nw")
         shown = self.name
         while self._f.measure(shown) > w - 56 and len(shown) > 4:
             shown = shown[:-2]
@@ -729,16 +961,18 @@ class TabPill(tk.Canvas):
             round_rect(self, 12, h / 2 - 3, 18, h / 2 + 3, 3, c["accent"],
                        c["accent"], fill)
             left = 24
-        self.create_text(left, h / 2, text=shown, anchor="w", fill=fg,
+        self.create_text(left, (h - 1) // 2 - text_lift(self, self._f),
+                         text=shown, anchor="w", fill=fg,
                          font=self._f)
         if self.active or self.hover:
-            cx, cy = w - 16, h / 2
-            if self.close_hover:
-                round_rect(self, cx - 8, cy - 8, cx + 8, cy + 8, 8,
-                           c["selection"], c["selection"], fill)
+            under = _mix(top, bottom, .5)
+            disc = c["selection"] if self.close_hover else under
             col = c["text"] if self.close_hover else c["muted"]
-            self.create_line(cx - 3, cy - 3, cx + 3, cy + 3, fill=col, width=1.6)
-            self.create_line(cx - 3, cy + 3, cx + 3, cy - 3, fill=col, width=1.6)
+            self._close = surface(
+                self, 18, 19, 6, disc, disc, disc, under,
+                strokes=((6, 6, 12, 12, 1.6, col), (6, 12, 12, 6, 1.6, col)))
+            self.create_image(w - 25, h // 2 - 9, image=self._close,
+                              anchor="nw")
 
     def recolor(self, colors):
         self.c = colors
