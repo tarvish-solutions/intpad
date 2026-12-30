@@ -44,7 +44,7 @@ import tkinter.font as tkfont
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 APP_NAME = "IntPad++"
-APP_VERSION = "1.0.5"
+APP_VERSION = "1.0.6"
 APP_TAGLINE = "IntPad++ - notes that understand what you mean"
 DEV_NAME = "Vikas"
 # One line about the maker - edit freely.
@@ -3861,6 +3861,9 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
             return " \u25b8 ".join(folder.relative_to(Path.home()).parts)
         except ValueError:
             return str(folder)
+
+    def logo_path(self):
+        return resource_path("assets/logo.png")
 
     caption = APP_TAGLINE
     version = APP_VERSION

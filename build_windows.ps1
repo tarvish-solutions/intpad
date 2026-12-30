@@ -32,6 +32,7 @@ if ($Step -ne "Installer") {
         --icon "$PSScriptRoot\assets\icon.ico" `
         --version-file "$PSScriptRoot\version_info.txt" `
         --add-data "$PSScriptRoot\assets\icon.png;assets" `
+        --add-data "$PSScriptRoot\assets\logo.png;assets" `
         smart_notepad.py
     if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE" }
     if ($signing) {

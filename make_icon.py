@@ -4,56 +4,52 @@ import subprocess
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 ACCENT = (91, 91, 214, 255)
 ACCENT_TOP = (110, 110, 232, 255)
 WHITE = (255, 255, 255, 255)
 
 
-def _font(size: int):
-    for name in ("arialbd.ttf", "segoeuib.ttf", "Arial Bold.ttf",
-                 "HelveticaNeue-Bold.ttf", "DejaVuSans-Bold.ttf"):
-        try:
-            return ImageFont.truetype(name, size)
-        except Exception:
-            continue
-    try:
-        return ImageFont.load_default(size=size)
-    except TypeError:
-        return ImageFont.load_default()
+DARK = (70, 70, 160, 255)
+RULE = (201, 201, 242, 255)
 
 
 def draw_icon(size: int) -> Image.Image:
+    """A ruled notepad with the letter I."""
     scale = 4
     s = size * scale
-    radius = int(s * 0.22)
+    u = s / 1024                        # the art is laid out on a 1024 grid
+    small = size <= 24                  # tiny icons drop the rings and lines
 
-    # rounded square with a soft top-to-bottom gradient, cut by one mask
     ramp = Image.new("RGBA", (1, 2))
     ramp.putpixel((0, 0), ACCENT_TOP)
     ramp.putpixel((0, 1), ACCENT)
-    fill = ramp.resize((s, s), Image.BILINEAR)
     mask = Image.new("L", (s, s), 0)
     ImageDraw.Draw(mask).rounded_rectangle([0, 0, s - 1, s - 1],
-                                           radius=radius, fill=255)
+                                           radius=int(s * 0.22), fill=255)
     base = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    base.paste(fill, (0, 0), mask)
+    base.paste(ramp.resize((s, s), Image.BILINEAR), (0, 0), mask)
     d = ImageDraw.Draw(base)
 
-    # letter I
-    font = _font(int(s * 0.60))
-    text = "I"
-    bbox = d.textbbox((0, 0), text, font=font)
-    w, h = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    x = (s - w) // 2 - bbox[0]
-    y = (s - h) // 2 - bbox[1] - int(s * 0.02)
-    d.text((x, y), text, font=font, fill=WHITE)
+    def bar(x1, y1, x2, y2, r, fill):
+        d.rounded_rectangle([x1 * u, y1 * u, x2 * u, y2 * u], radius=r * u,
+                            fill=fill)
 
-    # small search dot (hinting at search)
-    r = int(s * 0.085)
-    cx, cy = int(s * 0.76), int(s * 0.76)
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=WHITE)
+    bar(192, 190, 832, 880, 52, WHITE)                      # the paper
+    if not small:
+        for i in range(5):                                  # binding rings
+            x = 192 + 640 * (i + 1) / 6
+            bar(x - 15, 152, x + 15, 232, 15, DARK)
+        for y in (340, 440, 540, 640, 740):                 # ruled lines
+            bar(252, y, 772, y + 20, 10, RULE)
+        # a white margin keeps the letter clear of the lines
+        for box in ((430, 305, 594, 775), (345, 305, 679, 425),
+                    (345, 655, 679, 775)):
+            bar(*box, 40, WHITE)
+    for box in ((462, 325, 562, 755), (365, 325, 659, 405),
+                (365, 675, 659, 755)):                      # the letter I
+        bar(*box, 26, ACCENT)
 
     return base.resize((size, size), Image.LANCZOS)
 
@@ -71,10 +67,15 @@ def main():
     out.mkdir(exist_ok=True)
 
     draw_icon(512).save(out / "icon.png")
+    draw_icon(512).save(out.parent / "site" / "icon.png")
+    draw_icon(104).save(out / "logo.png")     # welcome tour and About
 
     sizes = [16, 24, 32, 48, 64, 128, 256]
-    draw_icon(256).save(out / "icon.ico", format="ICO",
-                        sizes=[(sz, sz) for sz in sizes])
+    # each size is drawn on its own, so the small ones get the simpler face
+    images = [draw_icon(sz) for sz in sizes]
+    images[-1].save(out / "icon.ico", format="ICO",
+                    sizes=[(sz, sz) for sz in sizes],
+                    append_images=images[:-1])
     print(f"Wrote {out / 'icon.png'} and {out / 'icon.ico'}")
 
     if sys.platform == "darwin":

@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP_VERSION="1.0.5"
+APP_VERSION="1.0.6"
 python3 -c "import tkinter" 2>/dev/null || {
   echo "Python Tk is missing. Install python3-tk (Debian/Ubuntu) or python3-tkinter (Fedora)."; exit 1; }
 
@@ -22,6 +22,7 @@ echo "==> Building IntPad"
 pyinstaller --noconfirm --clean --windowed \
   --name "IntPad" \
   --add-data "assets/icon.png:assets" \
+  --add-data "assets/logo.png:assets" \
   smart_notepad.py
 
 echo "==> Packaging"

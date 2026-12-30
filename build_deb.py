@@ -100,6 +100,7 @@ def build_binary() -> Path:
          "--distpath", str(work), "--workpath", str(work / "work"),
          "--specpath", str(work),
          "--add-data", f"{ROOT / 'assets' / 'icon.png'}:assets",
+         "--add-data", f"{ROOT / 'assets' / 'logo.png'}:assets",
          str(ROOT / "smart_notepad.py")], check=True)
     return work / "IntPad"
 

@@ -962,6 +962,11 @@ class WelcomeWindow:
         c, cv = self.c, self.icon
         cv.delete("all")
         cv.configure(bg=c["bg"])
+        if kind not in ICON_STROKES and self.app.logo_path().exists():
+            self._icon_image = tk.PhotoImage(
+                master=cv, file=str(self.app.logo_path()))
+            cv.create_image(60, 60, image=self._icon_image)
+            return
         self._icon_image = smooth_icon(
             cv, 100, c["bg"], c["selection"], c["accent"],
             ICON_STROKES.get(kind, []))
