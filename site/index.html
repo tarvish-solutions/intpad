@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IntPad++ – notes that understand what you mean</title>
+<meta name="description" content="IntPad++ is a smart notepad for Mac, Windows and Linux. Search by meaning, keep versions, copy safely. Private, on your device.">
+<style>
+:root{--bg:#fbfbfd;--card:#fff;--text:#1d1d1f;--muted:#6e6e73;--line:#e5e5ea;--accent:#0071e3;--accent-t:#fff;--soft:#eef5fd}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--text:#f5f5f7;--muted:#98989d;--line:#2c2c2e;--accent:#0a84ff;--soft:#0b2036}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Ubuntu,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:980px;margin:0 auto;padding:0 24px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:22px 0;font-weight:600}
+nav a{color:var(--muted);text-decoration:none;font-weight:500;font-size:15px}
+.hero{text-align:center;padding:56px 0 36px}
+.logo{width:84px;height:84px;margin:0 auto 22px;border-radius:20px;background:linear-gradient(135deg,#5ac8fa,#0a84ff 55%,#5e5ce6);display:grid;place-items:center;box-shadow:0 14px 34px rgba(10,132,255,.35)}
+.logo svg{width:44px;height:44px}
+h1{font-size:clamp(40px,7vw,64px);line-height:1.05;letter-spacing:-.03em;margin:0 0 14px}
+.sub{color:var(--muted);font-size:clamp(18px,2.4vw,22px);max-width:640px;margin:0 auto 30px}
+.btn{display:inline-block;background:var(--accent);color:var(--accent-t);text-decoration:none;font-weight:600;padding:14px 28px;border-radius:980px;font-size:17px;transition:transform .15s,opacity .15s}
+.btn:hover{transform:translateY(-1px);opacity:.92}
+.btn.off{background:var(--line);color:var(--muted);pointer-events:none}
+.small{color:var(--muted);font-size:14px;margin-top:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;margin:34px 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px;display:flex;flex-direction:column;gap:6px}
+.card.me{border-color:var(--accent);box-shadow:0 0 0 3px var(--soft)}
+.card h3{margin:0;font-size:22px}.card p{margin:0;color:var(--muted);font-size:15px}
+.card .btn{margin-top:14px;text-align:center;padding:12px 18px;font-size:16px}
+.badge{align-self:flex-start;font-size:12px;font-weight:600;background:var(--soft);color:var(--accent);padding:3px 10px;border-radius:980px}
+h2{font-size:34px;letter-spacing:-.02em;margin:70px 0 22px;text-align:center}
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.feat div{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px}
+.feat b{display:block;font-size:19px;margin-bottom:6px}.feat span{color:var(--muted);font-size:15px}
+details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 20px;margin:10px 0}
+summary{cursor:pointer;font-weight:600}
+code{font:14px ui-monospace,Menlo,Consolas,monospace;background:var(--soft);padding:2px 6px;border-radius:6px}
+pre{background:var(--soft);padding:12px 14px;border-radius:12px;overflow:auto;font-size:13.5px}
+footer{text-align:center;color:var(--muted);font-size:14px;padding:70px 0 46px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav><span>IntPad++</span><a href="#download">Download</a></nav>
+  <header class="hero">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4c-6 0-11 4-12 11l-2 5 5-2c7-1 11-6 9-14z"/><path d="M8 16l7-7"/></svg></div>
+    <h1>Notes that understand<br>what you mean.</h1>
+    <p class="sub">IntPad++ is a calm, fast notepad that searches by meaning, remembers every version, and keeps everything on your device.</p>
+    <a id="main" class="btn" href="#download">Download IntPad++</a>
+    <div id="mainNote" class="small">Free for Mac, Windows and Linux</div>
+  </header>
+
+  <section id="download">
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <h2>Made to feel effortless</h2>
+  <div class="feat">
+    <div><b>Search by meaning</b><span>Ask in plain words. IntPad++ handles similar words, typos, dates and intent, across thousands of notes, with no AI service involved.</span></div>
+    <div><b>Never lose a version</b><span>Every save keeps your last versions. Compare in colour and restore with one click.</span></div>
+    <div><b>Smart, safe copy &amp; paste</b><span>Secrets are underlined, pasted text is cleaned, and commands fill their own placeholders.</span></div>
+    <div><b>Private by design</b><span>No account, no tracking, no cloud. Your notes never leave your computer.</span></div>
+  </div>
+
+  <h2>Installing</h2>
+  <details><summary>macOS</summary><p>Open the DMG, drag IntPad++ onto Applications, then open it. If macOS says it can't verify the app, this is an unsigned build: right-click IntPad++, choose Open, then Open again, or run <code>xattr -cr /Applications/IntPad.app</code>.</p></details>
+  <details><summary>Windows</summary><p>Run <code>IntPad-Setup.exe</code>. If SmartScreen says "Windows protected your PC", choose <b>More info</b> then <b>Run anyway</b> (shown only for unsigned builds).</p></details>
+  <details><summary>Linux</summary><p>In the folder where you saved the download, run:</p><pre>sudo apt install ./intpad_1.0.0_all.deb</pre><p>Then open IntPad++ from your applications menu.</p></details>
+
+  <footer>Crafted by Vikas Konaparthi<br>IntPad++ 1.0.0</footer>
+</div>
+<script>
+// ---- edit these when you host the files ----
+var FILES={
+  mac:{label:"macOS",sub:"macOS 12 or later · Apple silicon",file:"",size:""},
+  win:{label:"Windows",sub:"Windows 10 or 11 · 64-bit",file:"downloads/IntPad-Setup.exe",size:" 11M"},
+  linux:{label:"Linux",sub:"Ubuntu 22.04 or later · Debian 12",file:"downloads/intpad_1.0.0_all.deb",size:" 89K"}
+};
+function detect(){var p=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"",u=navigator.userAgent;
+  if(/Win/i.test(p+u))return"win";if(/Mac/i.test(p)&&!/iPhone|iPad/i.test(u))return"mac";if(/Linux|X11/i.test(p+u)&&!/Android/i.test(u))return"linux";return"";}
+var me=detect(),box=document.getElementById("cards");
+["mac","win","linux"].forEach(function(k){var f=FILES[k],c=document.createElement("div");c.className="card"+(k===me?" me":"");
+  var on=!!f.file;
+  c.innerHTML=(k===me?'<span class="badge">Recommended for your computer</span>':"")+"<h3>"+f.label+"</h3><p>"+f.sub+"</p>"+
+   '<a class="btn'+(on?"":" off")+'" '+(on?'href="'+f.file+'" download':"")+">"+(on?"Download"+(f.size?" · "+f.size:""):"Coming soon")+"</a>";
+  box.appendChild(c);});
+var m=document.getElementById("main");
+if(me&&FILES[me].file){m.href=FILES[me].file;m.setAttribute("download","");m.textContent="Download for "+FILES[me].label;}
+else if(me){document.getElementById("mainNote").textContent=FILES[me].label+" version coming soon";}
+</script>
+</body>
+</html>
