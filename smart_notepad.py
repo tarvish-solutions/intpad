@@ -43,9 +43,9 @@ import tkinter.font as tkfont
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 APP_NAME = "IntPad++"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0.1"
 APP_TAGLINE = "IntPad++ - notes that understand what you mean"
-DEV_NAME = "Vikas Konaparthi"
+DEV_NAME = "Vikas"
 # One line about the maker - edit freely.
 DEV_LINE = ("an engineer who builds tools that make "
             "everyday work calmer.")
@@ -161,6 +161,31 @@ def ensure_welcome_note(cfg: dict) -> None:
         save_config(cfg)
     except Exception:
         pass
+
+
+def retire_old_welcome(cfg: dict) -> None:
+    """Swap the welcome note of an earlier app name for the current one.
+
+    Settings carried over from that app would keep reopening it. The old file
+    itself is left where it is.
+    """
+    old = {f"Welcome to {name}.txt"
+           for name in ("Quill", "Qpad", "Delvepad", "QuillSeek")}
+
+    def is_old(path):
+        return Path(path).name in old
+
+    session = cfg.get("session", [])
+    recent = cfg.get("recent", [])
+    if not any(map(is_old, session + recent)):
+        return
+    cfg["recent"] = [p for p in recent if not is_old(p)]
+    cfg["seeded"] = False
+    ensure_welcome_note(cfg)
+    new = str(default_notes_dir() / WELCOME_FILE)
+    kept = [p for p in session if not is_old(p) and p != new]
+    cfg["session"] = kept + ([new] if any(map(is_old, session)) else [])
+    save_config(cfg)
 
 
 def load_config() -> dict:
@@ -1651,6 +1676,7 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
             pass
 
         ensure_welcome_note(self.config)
+        retire_old_welcome(self.config)
 
         # menu state variables
         self.wrap_var = tk.BooleanVar(value=self.wrap_enabled)

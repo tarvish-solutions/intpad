@@ -39,7 +39,7 @@ Priority: optional
 Architecture: {arch}
 Depends: libc6 (>= 2.35), libx11-6, libfontconfig1
 Installed-Size: {size}
-Maintainer: Vikas Konaparthi
+Maintainer: Vikas
 Description: Smart notepad with natural-language search
  A Notepad++-style editor that searches your notes by meaning, keeps
  versions of every save and stays entirely on your computer.

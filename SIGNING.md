@@ -36,8 +36,8 @@ Steps:
 
 1. Put this folder in a public GitHub repository. `.github/workflows/build.yml`
    then builds and tests the Windows and Ubuntu files on every push.
-2. Push the tag `v1.0.0`. The build prepares a draft release; check it, then
-   publish it on GitHub. This first one is unsigned.
+2. Push a version tag such as `v1.0.1`. The build publishes the release
+   (unsigned until SignPath is set up).
 3. Apply at [signpath.org](https://signpath.org/).
 4. Once approved, add these on GitHub under **Settings > Secrets and variables
    > Actions**. Never put the token in a file.
@@ -76,7 +76,7 @@ Azure Artifact Signing is not an option here: individuals must be in the US or
 Canada.
 
 The name Windows shows is the one on the ID you submit. The installer currently
-says "Vikas Konaparthi" (`AppPublisher` in `installer_windows.iss`, and
+says "Vikas" (`AppPublisher` in `installer_windows.iss`, and
 `version_info.txt`); make them match.
 
 ### 2. Build signed
