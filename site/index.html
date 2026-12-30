@@ -39,6 +39,9 @@ code{font:14px ui-monospace,Menlo,Consolas,monospace;background:var(--soft);padd
 pre{background:var(--soft);padding:12px 14px;border-radius:12px;overflow:auto;font-size:13.5px}
 .news{max-width:640px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 24px}
 .news ul{margin:8px 0 0;padding-left:20px;color:var(--muted);font-size:15px}
+.card h3{display:flex;align-items:center;gap:10px}.os{width:26px;height:26px;fill:currentColor;flex:none}
+.quote{max-width:640px;margin:70px auto 0;text-align:center;font-size:clamp(22px,3vw,28px);line-height:1.35;letter-spacing:-.01em}
+.quote+footer{padding-top:34px}
 footer{text-align:center;color:var(--muted);font-size:14px;padding:70px 0 46px}
 </style>
 </head>
@@ -80,6 +83,8 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:70px 0 46px}
   <details><summary>Windows</summary><p>Run <code>IntPad++-Setup.exe</code>. If SmartScreen says "Windows protected your PC", choose <b>More info</b> then <b>Run anyway</b> (shown only for unsigned builds).</p></details>
   <details><summary>Linux</summary><p>In the folder where you saved the download, run:</p><pre>sudo apt install ./intpad*.deb</pre><p>Then open IntPad++ from your applications menu.</p></details>
 
+  <blockquote class="quote">“Write it once. Find it by what you meant.”</blockquote>
+
   <footer>Crafted by Vikas<br>IntPad++<span id="footVer"></span></footer>
 </div>
 <script>
@@ -90,6 +95,12 @@ var FILES={
   mac:{label:"macOS",sub:"macOS 12 or later · Apple silicon",ext:".dmg"},
   win:{label:"Windows",sub:"Windows 10 or 11 · 64-bit",ext:".exe"},
   linux:{label:"Linux",sub:"Ubuntu 22.04+ or Debian 12 · Intel/AMD 64-bit",ext:".deb"}
+};
+// Small drawings that mark each system's card.
+var ICONS={
+  mac:'<path d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.8-.9-3-.8C7 7.4 5.6 8.3 4.8 9.7c-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.6-1-2.6-3.8zM14.2 5.8c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3z"/>',
+  win:'<path d="M3 5.4l7.5-1v7.1H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7.1l-7.5-1zM11.5 12.5H21V21l-9.5-1.3z"/>',
+  linux:'<path fill-rule="evenodd" d="M12 2c-2.6 0-3.9 2-3.9 4.6v2.6c0 1.2-.6 2.2-1.5 3.600-1 1.500-1.700 3-1.700 4.400 0 .7.300 1.200.800 1.500L4.400 20.300c-.300.800.300 1.300 1.200 1.500l3 .600c.900.200 1.500-.200 1.700-.800h3.400c.200.600.800 1 1.700.800l3-.600c.900-.200 1.500-.700 1.200-1.500l-1.300-1.600c.500-.300.800-.800.800-1.500 0-1.400-.700-2.900-1.700-4.400-.9-1.400-1.500-2.400-1.500-3.600V6.6C15.900 4 14.6 2 12 2zM10.300 5.600a.9 1.100 0 1 0 .01 0zM13.700 5.600a.9 1.100 0 1 0 .01 0zM12 8.200l-2 1.200 2 1.300 2-1.300zM12 11.800c-1.800 0-3.3 3-3.3 5.200 0 1.800 1.400 2.800 3.3 2.800s3.3-1 3.3-2.800c0-2.200-1.5-5.200-3.3-5.200z"/>'
 };
 function detect(){var p=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"",u=navigator.userAgent;
   if(/Win/i.test(p+u))return"win";if(/Mac/i.test(p)&&!/iPhone|iPad/i.test(u))return"mac";if(/Linux|X11/i.test(p+u)&&!/Android/i.test(u))return"linux";return"";}
@@ -113,7 +124,7 @@ function show(releases){
       size=a.size<1048576?Math.round(a.size/1024)+" KB":Math.round(a.size/1048576)+" MB";}
     if(!releases)href=LATEST;
     c.className="card"+(k===me?" me":"");
-    c.innerHTML=(k===me?'<span class="badge">Recommended for your computer</span>':"")+"<h3>"+f.label+"</h3><p>"+f.sub+"</p>"+
+    c.innerHTML=(k===me?'<span class="badge">Recommended for your computer</span>':"")+'<h3><svg class="os" viewBox="0 0 24 24" aria-hidden="true">'+ICONS[k]+"</svg>"+f.label+"</h3><p>"+f.sub+"</p>"+
       '<a class="btn'+(href?"":" off")+'"'+(href?' href="'+href+'"':"")+">"+(href?"Download"+(size?" · "+size:""):"Coming soon")+"</a>"+
       (href&&counts[k]>=SHOW_FROM?'<p class="count">'+times(counts[k])+"</p>":"");
     box.appendChild(c);
