@@ -110,7 +110,7 @@ function show(releases){
       (href&&counts[k]>=SHOW_FROM?'<p class="count">'+times(counts[k])+"</p>":"");
     box.appendChild(c);
     if(k===me&&href){main.href=href;main.textContent="Download for "+f.label;}
-    if(k==="win"&&me==="win"&&from[k]){var v=document.getElementById("ver");v.textContent="Version "+from[k].version;v.hidden=false;}
+    if(k===me&&from[k]){var v=document.getElementById("ver");v.textContent="Version "+from[k].version;v.hidden=false;}
   });
   if(total>=SHOW_FROM)note.textContent="Free for Mac, Windows and Linux · "+times(total)+" so far";
 }
