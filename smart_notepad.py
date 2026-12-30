@@ -43,7 +43,7 @@ import tkinter.font as tkfont
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 APP_NAME = "IntPad++"
-APP_VERSION = "1.0.1"
+APP_VERSION = "1.0.2"
 APP_TAGLINE = "IntPad++ - notes that understand what you mean"
 DEV_NAME = "Vikas"
 # One line about the maker - edit freely.
@@ -1954,12 +1954,89 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
         newbtn.pack(side=tk.RIGHT, padx=(2, 10), pady=5)
         self._pills.append(newbtn)
         self._tooltips.append(Tooltip(newbtn, "New tab (Ctrl+N)"))
+        self.new_tab_button = newbtn
+
+        # shown only while the tabs do not all fit
+        self.tab_arrows = []
+        for label, command, tip in (
+                ("\u2039", lambda: self.shift_tabs(-1), "Scroll tabs left"),
+                ("\u203a", lambda: self.shift_tabs(1), "Scroll tabs right"),
+                ("\u25be", self.show_tab_list, "All open files")):
+            button = PillButton(self.tabbar, label, command,
+                                (self.ui_font, 12), c, "tool", "panel_alt",
+                                padx=9, pady=2)
+            self._pills.append(button)
+            self._tooltips.append(Tooltip(button, tip))
+            self.tab_arrows.append(button)
+        self._arrows_shown = False
+        self.tabbar.bind("<Configure>", self._on_tab_inner_configure)
 
     def _on_tab_inner_configure(self, _event=None):
         try:
             self.tab_canvas.configure(scrollregion=self.tab_canvas.bbox("all"))
+            self._update_tab_arrows()
         except Exception:
             pass
+
+    def _update_tab_arrows(self):
+        width = self.tabbar.winfo_width()
+        if width <= 1:
+            return
+        room = width - self.new_tab_button.winfo_reqwidth() - 12
+        needed = self.tab_inner.winfo_reqwidth() > room
+        if needed == self._arrows_shown:
+            if not needed:
+                self.tab_canvas.xview_moveto(0)
+            return
+        self._arrows_shown = needed
+        left, right, every = self.tab_arrows
+        if needed:
+            left.pack(side=tk.LEFT, padx=(6, 0), pady=5,
+                      before=self.tab_canvas)
+            every.pack(side=tk.RIGHT, pady=5, after=self.new_tab_button)
+            right.pack(side=tk.RIGHT, pady=5, after=every)
+            self.root.after_idle(self.reveal_active_tab)
+        else:
+            for button in self.tab_arrows:
+                button.pack_forget()
+            self.tab_canvas.xview_moveto(0)
+
+    def shift_tabs(self, step):
+        """Scroll the tab strip about one tab."""
+        total = max(1, self.tab_inner.winfo_reqwidth())
+        view = self.tab_canvas.winfo_width()
+        at = self.tab_canvas.canvasx(0) + step * 160
+        self.tab_canvas.xview_moveto(max(0, min(at, total - view)) / total)
+
+    def reveal_active_tab(self):
+        pill = getattr(self.active.doc, "_tab", None) if self.active else None
+        if pill is None or not pill.winfo_exists():
+            return
+        self.tabbar.update_idletasks()
+        total = max(1, self.tab_inner.winfo_reqwidth())
+        view = self.tab_canvas.winfo_width()
+        at = self.tab_canvas.canvasx(0)
+        x, w = pill.winfo_x(), pill.winfo_reqwidth()
+        if x < at:
+            at = x - 6
+        elif x + w > at + view:
+            at = x + w - view + 6
+        self.tab_canvas.xview_moveto(max(0, min(at, total - view)) / total)
+
+    def show_tab_list(self):
+        menu = tk.Menu(self.root, tearoff=0)
+        current = self.active.doc if self.active else None
+        chosen = tk.IntVar(value=self.docs.index(current)
+                           if current in self.docs else -1)
+        for i, pane in enumerate(self.docs):
+            menu.add_radiobutton(label=pane.title(), value=i, variable=chosen,
+                                 command=lambda p=pane: self.set_active(p))
+        button = self.tab_arrows[2]
+        try:
+            menu.tk_popup(button.winfo_rootx(),
+                          button.winfo_rooty() + button.winfo_height())
+        finally:
+            menu.grab_release()
 
     def _scroll_tabs(self, event):
         if getattr(event, "num", None) == 4:
@@ -1990,12 +2067,7 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
         self._on_tab_inner_configure()
         self.style_split()
         if current is not None and getattr(current, "_tab", None):
-            try:
-                x = current._tab.winfo_x()
-                width = max(1, self.tab_inner.winfo_width())
-                self.tab_canvas.xview_moveto(max(0.0, (x - 60) / width))
-            except Exception:
-                pass
+            self.reveal_active_tab()
             self.root.title(f"{self.active.title()} - {APP_NAME} {APP_VERSION}")
         else:
             self.root.title(f"{APP_NAME} {APP_VERSION}")
