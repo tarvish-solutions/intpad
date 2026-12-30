@@ -76,22 +76,11 @@ if ($iscc) {
     if ($signing) {
         $status = (Get-AuthenticodeSignature "dist\IntPad-Setup.exe").Status
         if ($status -ne "Valid") {
-            throw "Windows does not trust the signature ($status). The website was not updated."
+            throw "Windows does not trust the signature ($status)."
         }
     }
     Write-Host "Done: dist\IntPad-Setup.exe" -ForegroundColor Green
 
-    # Publish to the website and keep the size on the page current.
-    New-Item -ItemType Directory -Force "site\downloads" | Out-Null
-    Copy-Item "dist\IntPad-Setup.exe" "site\downloads\IntPad-Setup.exe" -Force
-    $setup = Get-Item "site\downloads\IntPad-Setup.exe"
-    $size = "{0}M" -f [math]::Round($setup.Length / 1MB)
-    $page = "$PSScriptRoot\site\index.html"
-    $html = [IO.File]::ReadAllText($page)
-    $line = '${1}file:"downloads/IntPad-Setup.exe",size:" ' + $size + '"}'
-    $html = $html -replace '(win:\s*\{[^\r\n]*?)file:"[^"]*",size:"[^"]*"\}', $line
-    [IO.File]::WriteAllText($page, $html)
-    Write-Host "Updated site\index.html ($size)" -ForegroundColor Green
 } else {
     Write-Host "Inno Setup not found. Install it from https://jrsoftware.org/isinfo.php to build IntPad-Setup.exe" -ForegroundColor Yellow
 }

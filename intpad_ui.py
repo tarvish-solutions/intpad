@@ -716,6 +716,63 @@ class TabPill(tk.Canvas):
         self.draw()
 
 
+def smooth_icon(master, size, bg, disc, ink, strokes):
+    """An anti-aliased icon: a filled disc with thick strokes on it.
+
+    Tk does not smooth ovals or lines on Windows and Linux, so the icon is
+    painted pixel by pixel. strokes holds ("ring", cx, cy, radius, width) and
+    ("line", x1, y1, x2, y2, width); line ends are round.
+    """
+    def rgb(color):
+        return [v >> 8 for v in master.winfo_rgb(color)]
+    back, fill, pen = rgb(bg), rgb(disc), rgb(ink)
+
+    def distance(shape, x, y):
+        """How far (x, y) is outside the stroke; negative means inside."""
+        if shape[0] == "ring":
+            _, cx, cy, r, w = shape
+            return abs(math.hypot(x - cx, y - cy) - r) - w / 2
+        _, x1, y1, x2, y2, w = shape
+        dx, dy = x2 - x1, y2 - y1
+        t = ((x - x1) * dx + (y - y1) * dy) / ((dx * dx + dy * dy) or 1)
+        t = max(0.0, min(1.0, t))
+        return math.hypot(x - x1 - t * dx, y - y1 - t * dy) - w / 2
+
+    def mix(under, over, amount):
+        return [a + (b - a) * amount for a, b in zip(under, over)]
+
+    middle, rows = size / 2, []
+    for py in range(size):
+        row = []
+        for px in range(size):
+            x, y = px + .5, py + .5
+            edge = math.hypot(x - middle, y - middle) - (middle - 1)
+            color = mix(back, fill, max(0.0, min(1.0, .5 - edge)))
+            near = min((distance(s, x, y) for s in strokes), default=9)
+            color = mix(color, pen, max(0.0, min(1.0, .5 - near)))
+            row.append("#%02x%02x%02x" % tuple(round(v) for v in color))
+        rows.append("{%s}" % " ".join(row))
+    img = tk.PhotoImage(master=master, width=size, height=size)
+    img.put(" ".join(rows))
+    return img
+
+
+def _path(width, *points):
+    return [("line", *a, *b, width) for a, b in zip(points, points[1:])]
+
+
+# drawn on a 100 x 100 disc
+ICON_STROKES = {
+    "search": [("ring", 44, 42, 16, 6)] + _path(7, (56, 54), (73, 71))
+              + _path(3, (73, 22), (73, 36)) + _path(3, (66, 29), (80, 29)),
+    "history": [("ring", 50, 50, 26, 6)]
+               + _path(6, (50, 34), (50, 50), (62, 57)),
+    "shield": _path(6, (50, 22), (73, 32), (71, 59), (50, 79), (29, 59),
+                    (27, 32), (50, 22))
+              + _path(6, (39, 49), (47, 58), (63, 40)),
+}
+
+
 class WelcomeWindow:
     """First-run tour (mode='tour') and About card (mode='about')."""
 
@@ -892,22 +949,10 @@ class WelcomeWindow:
         c, cv = self.c, self.icon
         cv.delete("all")
         cv.configure(bg=c["bg"])
-        round_rect(cv, 10, 10, 110, 110, 50, c["selection"], c["selection"],
-                   c["bg"])
-        a = c["accent"]
-        if kind == "search":
-            cv.create_oval(38, 36, 70, 68, outline=a, width=5)
-            cv.create_line(66, 64, 84, 82, fill=a, width=6, capstyle="round")
-            cv.create_text(82, 40, text="✦", fill=a, font=("Helvetica", 16))
-        elif kind == "history":
-            cv.create_oval(34, 34, 86, 86, outline=a, width=5)
-            cv.create_line(60, 60, 60, 44, fill=a, width=5, capstyle="round")
-            cv.create_line(60, 60, 72, 66, fill=a, width=5, capstyle="round")
-        elif kind == "shield":
-            cv.create_polygon(60, 32, 84, 42, 82, 70, 60, 90, 38, 70, 36, 42,
-                              outline=a, fill="", width=5, joinstyle="round")
-            cv.create_line(49, 60, 57, 68, 73, 50, fill=a, width=5,
-                           capstyle="round", joinstyle="round")
-        else:                                 # the app's initial
-            cv.create_text(60, 59, text="I", fill=a,
+        self._icon_image = smooth_icon(
+            cv, 100, c["bg"], c["selection"], c["accent"],
+            ICON_STROKES.get(kind, []))
+        cv.create_image(10, 10, image=self._icon_image, anchor="nw")
+        if kind not in ICON_STROKES:          # the app's initial
+            cv.create_text(60, 59, text="I", fill=c["accent"],
                            font=(self.app.ui_font, 40, "bold"))

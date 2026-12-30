@@ -136,8 +136,7 @@ powershell -ExecutionPolicy Bypass -File .\build_windows.ps1
 ```
 
 The script installs PyInstaller + Pillow, regenerates the icons, builds the
-app and — when **Inno Setup 6** is installed — builds the installer, copies it
-to `site\downloads\` and updates the size on the download page.
+app and — when **Inno Setup 6** is installed — builds the installer.
 It looks for `ISCC.exe` on `PATH` and in the standard per-user / per-machine
 install locations.
 
@@ -170,17 +169,19 @@ The script uses PyInstaller; for a custom DMG layout install `create-dmg`
 python build_deb.py
 ```
 
-Runs on any computer, Windows included. Writes `dist/intpad_1.0.0_all.deb`,
-copies it to `site/downloads/` and updates the download page. Users install it
-with `sudo apt install ./intpad_1.0.0_all.deb`.
+Run it on Linux, with `python3-tk` installed and `pyinstaller` in a virtual
+environment. It writes `dist/intpad_1.0.0_amd64.deb`, which carries its own
+Python. Users install it with `sudo apt install ./intpad_1.0.0_amd64.deb`.
 
 ## Automatic builds and releases
 
-`.github/workflows/build.yml` builds and tests the Windows and Ubuntu files on
-GitHub for every push to `main` and every pull request. To release, set the
+`.github/workflows/build.yml` builds the Windows, Ubuntu and macOS files on
+GitHub for every push to `main` and every pull request, and tests that the
+Ubuntu package opens. To release, set the
 version in `smart_notepad.py`, `installer_windows.iss` and `version_info.txt`,
 then push a matching tag such as `v1.0.0`. The build prepares a draft release
-that you publish yourself. The macOS file is built on a Mac and added by hand.
+that you publish yourself. The download page offers the files of the latest
+published release and shows how often each was downloaded.
 
 ## About “untrusted app” warnings
 

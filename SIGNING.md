@@ -93,8 +93,8 @@ Set it and build:
 $env:INTPAD_CERT_SHA1="PASTE_THUMBPRINT_HERE"; powershell -ExecutionPolicy Bypass -File .\build_windows.ps1
 ```
 
-This signs the app, installer and uninstaller, then updates the website. If
-Windows does not trust the signature, the website is left unchanged.
+This signs the app, installer and uninstaller. The script stops with an error
+if Windows does not trust the signature.
 
 An older `.pfx` certificate works too: set `INTPAD_PFX` and `INTPAD_PFX_PASSWORD`.
 `signtool.exe` comes with the Windows SDK.
@@ -103,6 +103,6 @@ An older `.pfx` certificate works too: set `INTPAD_PFX` and `INTPAD_PFX_PASSWORD
 Ubuntu does not block a downloaded `.deb`, so there is nothing to sign.
 
 ## Hosting
-`.github/workflows/website.yml` publishes `site/`, downloads included, with
+`.github/workflows/website.yml` publishes `site/` with
 GitHub Pages. Turn it on once under **Settings > Pages > Source: GitHub
 Actions**. Any other static host works too: upload the whole `site/` folder.

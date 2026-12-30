@@ -1,28 +1,24 @@
-"""Build the Ubuntu / Debian package and put it on the website.
+"""Build the Ubuntu / Debian package.
 
-    python build_deb.py
+    pip install pyinstaller      (in a virtual environment, with python3-tk)
+    python3 build_deb.py
 
-IntPad++ is pure Python, so the package holds the source and depends on the
-system's python3 and python3-tk. That means it can be built on any computer,
-including Windows, and one file works on every processor type.
+The package carries its own Python and Tk, so the people installing it need
+neither. That means it must be built on Linux, for that machine's processor
+type. Build on the oldest system you want to support.
 """
 
 import io
 import re
-import shutil
+import subprocess
+import sys
 import tarfile
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-MODULES = ["smart_notepad.py", "smart_engine.py", "intpad_ui.py",
-           "intpad_edit.py", "intpad_macro.py", "intpad_column.py",
-           "intpad_split.py", "intpad_plugins.py",
-           "intpad_versions.py", "intpad_tools.py"]
-APP = "usr/share/intpad"
-
 LAUNCHER = """#!/bin/sh
-exec python3 /usr/share/intpad/smart_notepad.py "$@"
+exec /usr/lib/intpad/IntPad "$@"
 """
 
 DESKTOP = """[Desktop Entry]
@@ -40,8 +36,8 @@ CONTROL = """Package: intpad
 Version: {version}
 Section: editors
 Priority: optional
-Architecture: all
-Depends: python3 (>= 3.10), python3-tk
+Architecture: {arch}
+Depends: libc6 (>= 2.35), libx11-6, libfontconfig1
 Installed-Size: {size}
 Maintainer: Vikas Konaparthi
 Description: Smart notepad with natural-language search
@@ -95,45 +91,48 @@ def ar(members):
     return bytes(out)
 
 
+def build_binary() -> Path:
+    """One self-contained executable holding the app, Python and Tk."""
+    work = ROOT / "build" / "linux"
+    subprocess.run(
+        [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
+         "--onefile", "--name", "IntPad",
+         "--distpath", str(work), "--workpath", str(work / "work"),
+         "--specpath", str(work),
+         "--add-data", f"{ROOT / 'assets' / 'icon.png'}:assets",
+         str(ROOT / "smart_notepad.py")], check=True)
+    return work / "IntPad"
+
+
 def main():
+    if not sys.platform.startswith("linux"):
+        raise SystemExit("The Linux package must be built on Linux.")
     source = (ROOT / "smart_notepad.py").read_text(encoding="utf-8-sig")
     version = re.search(r'^APP_VERSION = "([^"]+)"', source, re.M).group(1)
+    arch = subprocess.run(["dpkg", "--print-architecture"], check=True,
+                          capture_output=True, text=True).stdout.strip()
 
-    files = [(f"{APP}/{m}", text(ROOT / m), 0o644) for m in MODULES]
+    files = [("usr/lib/intpad/IntPad", build_binary().read_bytes(), 0o755)]
     icon = (ROOT / "assets" / "icon.png").read_bytes()
     files += [
-        (f"{APP}/assets/icon.png", icon, 0o644),
         ("usr/share/icons/hicolor/512x512/apps/intpad.png", icon, 0o644),
         ("usr/share/applications/intpad.desktop", DESKTOP.encode(), 0o644),
         ("usr/bin/intpad", LAUNCHER.encode(), 0o755),
         ("usr/share/doc/intpad/copyright", text(ROOT / "LICENSE"), 0o644),
     ]
     size = sum(len(data) for _, data, _ in files) // 1024 + 1
-    control = CONTROL.format(version=version, size=size).encode()
+    control = CONTROL.format(version=version, size=size, arch=arch).encode()
 
     deb = ar([
         ("debian-binary", b"2.0\n"),
         ("control.tar.gz", tar_gz([("control", control, 0o644)])),
         ("data.tar.gz", tar_gz(files)),
     ])
-    name = f"intpad_{version}_all.deb"
+    name = f"intpad_{version}_{arch}.deb"
     (ROOT / "dist").mkdir(exist_ok=True)
     (ROOT / "dist" / name).write_bytes(deb)
 
-    downloads = ROOT / "site" / "downloads"
-    downloads.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(ROOT / "dist" / name, downloads / name)
-
-    page = ROOT / "site" / "index.html"
-    html = page.read_bytes().decode("utf-8")
-    kb = max(1, round(len(deb) / 1024))
-    html, found = re.subn(
-        r'(linux:\{[^\r\n]*?)file:"[^"]*",size:"[^"]*"\}',
-        rf'\g<1>file:"downloads/{name}",size:" {kb}K"}}', html)
-    if found != 1:
-        raise SystemExit("Could not find the Linux entry in site/index.html")
-    page.write_bytes(html.encode("utf-8"))
-    print(f"Built dist/{name} ({kb} KB) and updated the website")
+    print(f"Built dist/{name} ({max(1, round(len(deb) / 1024))} KB)")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 # Builds the Windows installer, the Ubuntu package and the macOS disk image.
 #
-# Every push to main and every pull request builds and tests both files.
+# Every push to main and every pull request builds them and tests the Ubuntu package.
 # Pushing a tag such as v1.0.0 also prepares a DRAFT release for you to check
 # and publish by hand. Release files are signed once SignPath is set up; the
 # steps are in SIGNING.md.
@@ -109,26 +109,40 @@ jobs:
           path: dist/IntPad-Setup.exe
           if-no-files-found: error
 
+  # Built on the oldest supported Ubuntu, so it also runs on newer ones.
   ubuntu:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the package
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk python3-venv
+          /usr/bin/python3 -m venv venv
+          venv/bin/pip install pyinstaller
+          venv/bin/python build_deb.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: IntPad-ubuntu
+          path: dist/intpad_*.deb
+          if-no-files-found: error
+
+  # A fresh machine, with nothing installed for the app beforehand.
+  ubuntu-test:
+    needs: ubuntu
     strategy:
       matrix:
         os: [ubuntu-22.04, ubuntu-26.04]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
-      - name: Build the package
-        run: python3 build_deb.py
+      - uses: actions/download-artifact@v8
+        with:
+          name: IntPad-ubuntu
       - name: Install it and check that the app opens
         run: |
           sudo apt-get update
-          sudo apt-get install -y ./dist/intpad_*_all.deb xvfb xdotool
-          xvfb-run -a bash -c 'intpad & timeout 60 xdotool search --sync --onlyvisible --name IntPad'
-      - uses: actions/upload-artifact@v7
-        if: matrix.os == 'ubuntu-22.04'
-        with:
-          name: IntPad-ubuntu
-          path: dist/intpad_*_all.deb
-          if-no-files-found: error
+          sudo apt-get install -y ./intpad_*.deb xvfb xdotool
+          xvfb-run -a bash -c 'intpad & timeout 90 xdotool search --sync --onlyvisible --name IntPad'
 
   macos:
     runs-on: macos-latest
@@ -147,7 +161,7 @@ jobs:
 
   draft-release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, ubuntu, macos]
+    needs: [windows, ubuntu-test, macos]
     runs-on: ubuntu-26.04
     permissions:
       contents: write
