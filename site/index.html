@@ -72,7 +72,7 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:70px 0 46px}
   <details><summary>Windows</summary><p>Run <code>IntPad-Setup.exe</code>. If SmartScreen says "Windows protected your PC", choose <b>More info</b> then <b>Run anyway</b> (shown only for unsigned builds).</p></details>
   <details><summary>Linux</summary><p>In the folder where you saved the download, run:</p><pre>sudo apt install ./intpad_*.deb</pre><p>Then open IntPad++ from your applications menu.</p></details>
 
-  <footer>Crafted by Vikas<br>IntPad++ 1.0.5</footer>
+  <footer>Crafted by Vikas<br>IntPad++<span id="footVer"></span></footer>
 </div>
 <script>
 // Files come from the latest GitHub release, so GitHub counts each download.
@@ -110,7 +110,7 @@ function show(releases){
       (href&&counts[k]>=SHOW_FROM?'<p class="count">'+times(counts[k])+"</p>":"");
     box.appendChild(c);
     if(k===me&&href){main.href=href;main.textContent="Download for "+f.label;}
-    if(k===me&&from[k]){var v=document.getElementById("ver");v.textContent="Version "+from[k].version;v.hidden=false;}
+    if(k===me&&from[k]){var v=document.getElementById("ver");v.textContent="Version "+from[k].version;v.hidden=false;document.getElementById("footVer").textContent=" "+from[k].version;}
   });
   if(total>=SHOW_FROM)note.textContent="Free for Mac, Windows and Linux · "+times(total)+" so far";
 }
