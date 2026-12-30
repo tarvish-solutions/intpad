@@ -71,10 +71,16 @@ class SplitFeatures:
     def place_panes(self):
         side = self.split_mode == "side"
         ratio = self.split_ratio if self.split_mode else 1.0
+        # Markdown tabs have a bar above, and may share the width with a preview
+        md = self.markdown_pane()
+        top = self.md_bar_height if md is not None else 0
+        half = md is not None and self.markdown_mode() == "split"
         for pane in self.docs:
             pane.place_forget()
-            pane.place(x=0, y=0, relwidth=ratio if side else 1,
-                       relheight=1 if side or not self.split_mode else ratio)
+            pane.place(x=0, y=top,
+                       relwidth=0.5 if half else ratio if side else 1,
+                       relheight=1 if side or not self.split_mode else ratio,
+                       height=-top)
         if self.active is not None and self.main_pane is not None:
             self.main_pane.lift()
         if not self.split_mode:
@@ -86,6 +92,8 @@ class SplitFeatures:
         else:
             box.place(relx=0, rely=ratio, relwidth=1, relheight=1 - ratio)
         box.lift()
+
+    md_bar_height = 44
 
     def split(self, mode="side", source=None):
         if source is None:                  # keep what the view shows
@@ -111,10 +119,8 @@ class SplitFeatures:
 
         head = tk.Frame(box, bg=c["panel_alt"])
         head.pack(side=tk.TOP, fill=tk.X)
-        picker = tk.Menubutton(head, bg=c["panel_alt"], fg=c["text"],
-                               activebackground=c["border"],
-                               activeforeground=c["text"], relief=tk.FLAT,
-                               font=(self.ui_font, 10), padx=10)
+        picker = tk.Label(head, bg=c["panel_alt"], fg=c["text"],
+                          cursor="hand2", font=(self.ui_font, 10), padx=10)
         menu = tk.Menu(picker, tearoff=0)
 
         def fill():
@@ -123,8 +129,10 @@ class SplitFeatures:
                 menu.add_command(
                     label=pane.title(),
                     command=lambda p=pane: self.split(self.split_mode, p))
-        menu.configure(postcommand=fill)
-        picker.configure(menu=menu)
+        def popup(event):
+            fill()
+            menu.tk_popup(event.x_root, event.y_root)
+        picker.bind("<Button-1>", popup)
         picker.pack(side=tk.LEFT)
         close = tk.Label(head, text="\u2715", bg=c["panel_alt"], fg=c["muted"],
                          cursor="hand2", padx=10, font=(self.ui_font, 10))
@@ -135,6 +143,8 @@ class SplitFeatures:
         view = self.split_view = self.view_class(self, source)
         view.pack(in_=box, side=tk.TOP, fill=tk.BOTH, expand=True)
         view.lift()
+        self._md_state = None
+        self.update_markdown()              # the preview gives way to the split
         self.place_panes()
         view.lift()
         self.style_split()
@@ -188,6 +198,7 @@ class SplitFeatures:
             self.split(self.split_mode or "side", self.active.doc)
 
     def doc_changed(self, doc):
+        self.markdown_changed(doc)
         for view in self.all_views():
             if view.doc is doc:
                 view.schedule_gutter()

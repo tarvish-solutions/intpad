@@ -6,7 +6,9 @@ MacroFeatures is mixed into the main application class.
 """
 import sys
 import tkinter as tk
-from tkinter import messagebox, simpledialog
+from tkinter import messagebox
+
+from intpad_widgets import ask_number, ask_text
 
 # editor commands a macro can remember
 RECORDABLE = (
@@ -128,9 +130,7 @@ class MacroFeatures:
         self._play(self.macro)
 
     def play_macro_many(self):
-        times = simpledialog.askinteger(
-            "Run Macro", "How many times?", parent=self.root,
-            minvalue=1, maxvalue=100000)
+        times = ask_number(self, "Run Macro", "How many times?", 1, 100000)
         if times:
             self._play(self.macro, times)
 
@@ -141,8 +141,7 @@ class MacroFeatures:
         if not self.macro:
             messagebox.showinfo("Save macro", "Record a macro first.")
             return
-        name = simpledialog.askstring("Save Macro", "Name for this macro:",
-                                      parent=self.root)
+        name = ask_text(self, "Save Macro", "Name for this macro:")
         if name and name.strip():
             self.config.setdefault("macros", {})[name.strip()] = self.macro
             self.save_config_now()

@@ -10,6 +10,9 @@ import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import messagebox
 
+from intpad_ui import PillButton
+from intpad_widgets import Check, entry
+
 SHIFT = 0x1
 # macOS: Command (0x8) acts as Ctrl, and Option is 0x10
 CTRL = 0xC if sys.platform == "darwin" else 0x4
@@ -256,22 +259,20 @@ class ColumnFeatures:
         value = tk.StringVar()
         start, step = tk.StringVar(value="1"), tk.StringVar(value="1")
         zeros = tk.BooleanVar(value=False)
-        look = dict(bg=c["panel"], fg=c["text"], font=(self.ui_font, 10))
-        radio = dict(look, selectcolor=c["panel_alt"],
-                     activebackground=c["panel"], activeforeground=c["text"])
-        tk.Radiobutton(win, text="Text", variable=mode, value="text",
-                       **radio).grid(row=0, column=0, sticky="w")
-        entry = tk.Entry(win, textvariable=value, width=24)
-        entry.grid(row=0, column=1, columnspan=3, sticky="we", pady=3)
-        tk.Radiobutton(win, text="Numbers", variable=mode, value="number",
-                       **radio).grid(row=1, column=0, sticky="w")
+        font = (self.ui_font, 10)
+        Check(win, "Text", mode, c, font, value="text").grid(
+            row=0, column=0, sticky="w")
+        first = entry(win, value, c, font, width=24)
+        first.grid(row=0, column=1, columnspan=3, sticky="we", pady=3)
+        Check(win, "Numbers", mode, c, font, value="number").grid(
+            row=1, column=0, sticky="w", padx=(0, 10))
         for i, (label, var) in enumerate((("Start", start), ("Step", step))):
-            tk.Label(win, text=label, **look).grid(row=1 + i, column=1,
-                                                   sticky="e", padx=4)
-            tk.Entry(win, textvariable=var, width=10).grid(
+            tk.Label(win, text=label, bg=c["panel"], fg=c["text"],
+                     font=font).grid(row=1 + i, column=1, sticky="e", padx=4)
+            entry(win, var, c, font, width=10).grid(
                 row=1 + i, column=2, sticky="w", pady=3)
-        tk.Checkbutton(win, text="Leading zeros", variable=zeros,
-                       **radio).grid(row=3, column=1, columnspan=2, sticky="w")
+        Check(win, "Leading zeros", zeros, c, font).grid(
+            row=3, column=1, columnspan=2, sticky="w", pady=3)
 
         def apply(_e=None):
             if not pane.column:
@@ -296,13 +297,13 @@ class ColumnFeatures:
 
         buttons = tk.Frame(win, bg=c["panel"])
         buttons.grid(row=4, column=0, columnspan=4, sticky="e", pady=(10, 0))
-        tk.Button(buttons, text="Cancel", width=9,
-                  command=win.destroy).pack(side=tk.RIGHT)
-        tk.Button(buttons, text="Insert", width=9,
-                  command=apply).pack(side=tk.RIGHT, padx=6)
+        for text, command, kind in (("Cancel", win.destroy, "soft"),
+                                    ("Insert", apply, "accent")):
+            PillButton(buttons, text, command, font, c, kind, "panel",
+                       padx=18, pady=6).pack(side=tk.RIGHT, padx=(8, 0))
         win.bind("<Return>", apply)
         win.bind("<Escape>", lambda e: win.destroy())
-        entry.focus_set()
+        first.focus_set()
         self.column_dialog = (win, mode, value, start, step, zeros, apply)
 
     def column_shortcuts(self):

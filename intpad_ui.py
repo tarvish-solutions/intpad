@@ -98,7 +98,8 @@ def _mix(a, b, t):
 class PillButton(tk.Canvas):
     """Rounded, hover-aware button drawn on a canvas.
 
-    kind: 'tool' (quiet), 'accent' (filled, primary), 'ghost' (muted text).
+    kind: 'tool' (quiet), 'accent' (filled, primary), 'soft' (filled,
+    secondary), 'ghost' (muted text).
     """
 
     def __init__(self, parent, text, command, font, colors, kind="tool",
@@ -150,6 +151,9 @@ class PillButton(tk.Canvas):
             fill = {"normal": c["accent"], "hover": c["accent_hover"],
                     "press": c["accent_hover"]}[self.state]
             fg, font = c["accent_text"], self._bold
+        elif self.kind == "soft":
+            fill = c["soft"] if self.state == "normal" else c["selection"]
+            fg, font = c["text"], self._font
         else:
             fill = {"normal": c[self.bg_key], "hover": c["border"],
                     "press": c["selection"]}[self.state]
@@ -157,9 +161,14 @@ class PillButton(tk.Canvas):
             if self.state != "normal":
                 fg = c["text"]
             font = self._font
-        round_rect(self, 1, 1, w - 1, h - 1, h / 2 - 1, fill, fill,
-                   c[self.bg_key])
+        round_rect(self, 1, 1, w - 1, h - 1,
+                   button_radius(h / 2 - 1), fill, fill, c[self.bg_key])
         self.create_text(w / 2, h / 2, text=self.text, fill=fg, font=font)
+
+
+def button_radius(radius):
+    """Buttons have square corners on macOS and rounded ones elsewhere."""
+    return 0 if sys.platform == "darwin" else radius
 
 
 def _human_size(n):
@@ -223,7 +232,7 @@ class HistoryDialog:
         self.view.tag_configure("gap", foreground=c["muted"])
 
         foot = tk.Frame(self.top, bg=c["bg"])
-        foot.pack(fill=tk.X, padx=22, pady=14)
+        foot.pack(side=tk.BOTTOM, fill=tk.X, padx=22, pady=14, before=body)
 
         def pill(text, cmd, kind="tool"):
             b = PillButton(foot, text, cmd, (ui, 10), c, kind=kind,
@@ -231,14 +240,21 @@ class HistoryDialog:
             b.pack(side=tk.LEFT, padx=(0, 8))
             return b
         pill("Restore this version", self.restore, "accent")
-        pill("Open in new tab", self.open_tab)
-        pill("Copy text", self.copy)
+        pill("Open in new tab", self.open_tab, "soft")
+        pill("Copy text", self.copy, "soft")
 
         self.keep_var = tk.IntVar(value=app.versions.keep)
         tk.Label(foot, text="Keep last", bg=c["bg"], fg=c["muted"],
                  font=(ui, 10)).pack(side=tk.LEFT, padx=(18, 4))
-        tk.Spinbox(foot, from_=1, to=10, width=3, textvariable=self.keep_var,
-                   command=self.change_keep, font=(ui, 10)).pack(side=tk.LEFT)
+        def step(by):
+            self.keep_var.set(max(1, min(10, self.keep_var.get() + by)))
+            self.change_keep()
+        PillButton(foot, "\u2212", lambda: step(-1), (ui, 11), c, "soft", "bg",
+                   9, 3).pack(side=tk.LEFT)
+        tk.Label(foot, textvariable=self.keep_var, width=3, bg=c["bg"],
+                 fg=c["text"], font=(ui, 11)).pack(side=tk.LEFT)
+        PillButton(foot, "+", lambda: step(1), (ui, 11), c, "soft", "bg",
+                   9, 3).pack(side=tk.LEFT)
         tk.Label(foot, text="versions", bg=c["bg"], fg=c["muted"],
                  font=(ui, 10)).pack(side=tk.LEFT, padx=(4, 0))
         PillButton(foot, "Close", self.top.destroy, (ui, 10), c, "ghost",
@@ -391,12 +407,14 @@ class SegControl(tk.Canvas):
     def draw(self):
         c, w, h = self.c, max(self.winfo_width(), 60), 34
         self.delete("all")
-        round_rect(self, 1, 1, w - 1, h - 1, 10, c["panel_alt"], c["panel_alt"],
+        round_rect(self, 1, 1, w - 1, h - 1, button_radius(10), c["panel_alt"],
+                   c["panel_alt"],
                    c[self.bg_key])
         n = len(self.labels)
         seg = (w - 6) / n
         x1 = 3 + self.sel * seg
-        round_rect(self, x1, 3, x1 + seg, h - 3, 8, c["panel"], c["border"],
+        round_rect(self, x1, 3, x1 + seg, h - 3, button_radius(8), c["panel"],
+                   c["border"],
                    c["panel_alt"])
         for i, text in enumerate(self.labels):
             self.create_text(3 + seg * (i + .5), h / 2, text=text,

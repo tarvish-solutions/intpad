@@ -38,13 +38,16 @@ from intpad_column import ColumnFeatures
 from intpad_split import SplitFeatures, make_view_class
 from intpad_plugins import PluginFeatures
 from intpad_compare import CompareFeatures
+from intpad_format import FormatFeatures
+from intpad_markdown import BAR, MarkdownFeatures
+from intpad_widgets import Check, ask_number, entry
 from intpad_tools import (find_secrets, mask_secrets, find_placeholders,
                          fill_placeholders, clean_paste, topic_words)
 import tkinter.font as tkfont
-from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
 APP_NAME = "IntPad++"
-APP_VERSION = "1.0.8"
+APP_VERSION = "1.0.9"
 APP_TAGLINE = "IntPad++ - notes that understand what you mean"
 DEV_NAME = "Vikas"
 
@@ -458,19 +461,21 @@ class NlpSearchIndex:
 THEMES = {
     "light": {
         "bg": "#f5f5f7", "panel": "#ffffff", "panel_alt": "#f5f5f7",
-        "text": "#1d1d1f", "muted": "#86868b", "border": "#e5e5ea",
+        "text": "#1d1d1f", "muted": "#63636b", "border": "#dcdce3",
+        "soft": "#ececf4", "control": "#b9b9c6",
         "accent": "#5b5bd6", "accent_hover": "#6e6ee8",
         "accent_text": "#ffffff", "selection": "#dedef8",
         "highlight": "#fff3b0", "highlight_strong": "#ffd60a",
         "hitline": "#fff6c2", "curline": "#f6f6fd",
         "editor_bg": "#ffffff", "editor_fg": "#1d1d1f",
-        "gutter_bg": "#ffffff", "gutter_fg": "#b4b4ba",
+        "gutter_bg": "#ffffff", "gutter_fg": "#8e8e98",
         "kw": "#ad3da4", "str": "#d12f1b", "com": "#707f8c",
         "num": "#272ad8", "tag": "#0b4f79",
     },
     "dark": {
         "bg": "#1c1c1e", "panel": "#242426", "panel_alt": "#1c1c1e",
-        "text": "#f5f5f7", "muted": "#8e8e93", "border": "#38383a",
+        "text": "#f5f5f7", "muted": "#9d9da3", "border": "#38383a",
+        "soft": "#333338", "control": "#5a5a62",
         "accent": "#6e6ee8", "accent_hover": "#8a8af0",
         "accent_text": "#ffffff", "selection": "#3b3b6e",
         "highlight": "#5c4d12", "highlight_strong": "#7a6510",
@@ -676,8 +681,8 @@ def syntax_regex(language):
             r"(?P<com><!--.*?-->)|(?P<tag></?[A-Za-z][^>]*>)", re.S)
     elif language == "Markdown":
         regex = re.compile(
-            r"(?P<kw>^#{1,6} .*$)|(?P<str>```.*?```)|"
-            r"(?P<com>^\s*>.*$)", re.S | re.M)
+            r"(?P<kw>^#{1,6} [^\n]*)|(?P<str>```.*?```)|"
+            r"(?P<com>^[ \t]*>[^\n]*)", re.S | re.M)
     elif language in LANGUAGE_DEFS:
         d = LANGUAGE_DEFS[language]
         parts = []
@@ -1508,7 +1513,8 @@ class FindReplaceDialog:
         tk.Label(body, text="Find what:", bg=c["panel"], fg=c["text"],
                  font=(self.app.ui_font, 10)).grid(row=0, column=0,
                                                    sticky="w", pady=(0, 6))
-        self.find_entry = ttk.Entry(body, textvariable=self.find_var, width=44)
+        self.find_entry = entry(body, self.find_var, c,
+                                (self.app.ui_font, 10), width=44)
         self.find_entry.grid(row=0, column=1, columnspan=2, sticky="we",
                              pady=(0, 6))
         self.find_entry.bind("<Return>", lambda e: self.app.find_next())
@@ -1516,8 +1522,8 @@ class FindReplaceDialog:
         tk.Label(body, text="Replace with:", bg=c["panel"], fg=c["text"],
                  font=(self.app.ui_font, 10)).grid(row=1, column=0,
                                                    sticky="w", pady=(0, 6))
-        self.replace_entry = ttk.Entry(body, textvariable=self.replace_var,
-                                       width=44)
+        self.replace_entry = entry(body, self.replace_var, c,
+                                   (self.app.ui_font, 10), width=44)
         self.replace_entry.grid(row=1, column=1, columnspan=2, sticky="we",
                                 pady=(0, 6))
         self.replace_entry.bind("<Return>", lambda e: self.app.replace_one())
@@ -1529,8 +1535,8 @@ class FindReplaceDialog:
                           ("Regex", self.regex_var),
                           ("Wrap around", self.wrap_var),
                           ("In all open documents", self.alldocs_var)):
-            ttk.Checkbutton(opts, text=text, variable=var).pack(side=tk.LEFT,
-                                                                padx=(0, 12))
+            Check(opts, text, var, c, (self.app.ui_font, 10)).pack(
+                side=tk.LEFT, padx=(0, 12))
 
         tk.Label(body, textvariable=self.status_var, bg=c["panel"],
                  fg=c["muted"], font=(self.app.ui_font, 9),
@@ -1539,18 +1545,16 @@ class FindReplaceDialog:
 
         btns = tk.Frame(body, bg=c["panel"])
         btns.grid(row=4, column=0, columnspan=3, sticky="we")
-        ttk.Button(btns, text="Find next", style="Accent.TButton",
-                   command=self.app.find_next).pack(side=tk.LEFT)
-        ttk.Button(btns, text="Find previous", style="Ghost.TButton",
-                   command=self.app.find_previous).pack(side=tk.LEFT, padx=6)
-        ttk.Button(btns, text="Replace", style="Ghost.TButton",
-                   command=self.app.replace_one).pack(side=tk.LEFT)
-        ttk.Button(btns, text="Replace all", style="Ghost.TButton",
-                   command=self.app.replace_all).pack(side=tk.LEFT, padx=6)
-        ttk.Button(btns, text="Find all", style="Ghost.TButton",
-                   command=self.app.find_all).pack(side=tk.LEFT)
-        ttk.Button(btns, text="Close", style="Ghost.TButton",
-                   command=self.hide).pack(side=tk.RIGHT)
+        def button(text, command, kind="soft", side=tk.LEFT):
+            PillButton(btns, text, command, (self.app.ui_font, 10), c, kind,
+                       "panel", padx=13, pady=6).pack(side=side, padx=(0, 6))
+
+        button("Find next", self.app.find_next, "accent")
+        button("Find previous", self.app.find_previous)
+        button("Replace", self.app.replace_one)
+        button("Replace all", self.app.replace_all)
+        button("Find all", self.app.find_all)
+        button("Close", self.hide, "ghost", tk.RIGHT)
 
         self.top.bind("<Escape>", lambda e: self.hide())
         self.top.bind("<F3>", lambda e: self.app.find_next())
@@ -1585,7 +1589,8 @@ class _DockShim:
 
 
 class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
-                PluginFeatures, CompareFeatures):
+                PluginFeatures, CompareFeatures,
+                FormatFeatures, MarkdownFeatures):
     def __init__(self, root: tk.Tk):
         self.root = root
         self.config = load_config()
@@ -1605,6 +1610,7 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
         self.main_pane = None
         self.view_class = make_view_class(EditorPane)
         self.setup_split()
+        self.setup_markdown()
         self.untitled_seq = 0
         self.closed_paths = []
         root.after(2000, self.watch_disk)
@@ -1772,6 +1778,8 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
                           "Version history (Ctrl+Shift+H)")
         self._tool_button(left, "Compare", self.show_compare,
                           "Compare two texts side by side")
+        self._tool_button(left, "Beautify", self.beautify,
+                          "Tidy the layout of JSON or XML")
 
         right = tk.Frame(self.toolbar, bg=c["panel_alt"])
         right.pack(side=tk.RIGHT, padx=10)
@@ -2376,6 +2384,9 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
         edit_menu.add_cascade(label="Column Editing", menu=column_menu)
         edit_menu.add_command(label="Complete Word", accelerator="Ctrl+Space",
                               command=self.complete_word)
+        edit_menu.add_command(label="Beautify JSON / XML",
+                              accelerator=acc("Shift+B"),
+                              command=self.beautify)
         edit_menu.add_command(label="Insert Date and Time", accelerator="F5",
                               command=self.insert_date_time)
         menubar.add_cascade(label="Edit", menu=edit_menu)
@@ -2438,6 +2449,13 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
         view_menu.add_checkbutton(label="Show Bottom Panel",
                                   variable=self.dock_var,
                                   command=self.toggle_dock)
+        view_menu.add_separator()
+        for label, mode in (("Markdown: Code", "code"),
+                            ("Markdown: Preview", "preview"),
+                            ("Markdown: Side by Side", "split")):
+            view_menu.add_command(
+                label=label,
+                command=lambda m=mode: self.set_markdown_mode(m))
         view_menu.add_separator()
         view_menu.add_command(label="Split Side by Side",
                               command=self.split_side)
@@ -2551,6 +2569,13 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
         self.find_count_label.configure(bg=c["panel"], fg=c["muted"])
         self.find_row.configure(bg=c["panel"])
 
+        if IS_MAC:
+            try:
+                self.root.tk.call("::tk::unsupported::MacWindowStyle",
+                                  "appearance", self.root,
+                                  "darkaqua" if self.theme == "dark" else "aqua")
+            except tk.TclError:
+                pass
         style = ttk.Style()
         style.theme_use("clam")
         style.configure(".", background=c["panel"], foreground=c["text"],
@@ -2640,6 +2665,11 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
                             troughcolor=c["panel"], bordercolor=c["panel"],
                             lightcolor=c["border"], darkcolor=c["border"],
                             arrowcolor=c["muted"], width=12)
+        for way, side in (("Vertical", "ns"), ("Horizontal", "we")):
+            # a plain bar, without the old-fashioned arrow buttons
+            style.layout(f"{way}.TScrollbar", [(f"{way}.Scrollbar.trough", {
+                "sticky": side, "children": [(f"{way}.Scrollbar.thumb", {
+                    "expand": "1", "sticky": "nswe"})]})])
         style.configure("TPanedwindow", background=c["panel_alt"])
         style.configure("Sash", background=c["border"],
                         lightcolor=c["border"], darkcolor=c["border"],
@@ -2685,7 +2715,7 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
             # Cmd+Option+F there instead.
             (f"<{m}-Alt-f>" if IS_MAC else f"<{m}-h>"):
                 lambda: self.show_find(True),
-            f"<{m}-g>": self.go_to_line,
+            f"<{m}-g>": self.go_to_line, f"<{m}-B>": self.beautify,
             f"<{m}-Shift-F>": self.focus_smart_search,
             f"<{m}-d>": self.duplicate_line,
             f"<{m}-Shift-K>": self.delete_line,
@@ -3205,6 +3235,8 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
         return meaningful_tokens(query) or tokenize(query)
 
     def open_smart_result(self):
+        if self.markdown_mode() == "preview":
+            self.set_markdown_mode("code")
         r = self._selected_smart()
         if not r:
             self.status("Select a smart search hit first.")
@@ -3272,7 +3304,12 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
             self._smart_menu_widget.grab_release()
 
     # ---------------- find / replace ----------------
+    def show_problem(self, title, message):
+        messagebox.showwarning(title, message, parent=self.root)
+
     def show_find(self, replace=False):
+        if self.markdown_mode() == "preview":
+            self.set_markdown_mode("code")
         if self.dialog is None:
             self.dialog = FindReplaceDialog(self)
         self.dialog.show(replace)
@@ -3781,6 +3818,7 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
 
     # ---------------- status / dialogs ----------------
     def update_status(self):
+        self.update_markdown()
         pane = self.active
         if pane is None:
             self.lncol_var.set("Ln -, Col -")
@@ -3807,9 +3845,10 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
         if self.active is None:
             return
         total = int(self.active.text.index("end-1c").split(".")[0])
-        line = simpledialog.askinteger(
-            "Go to Line", f"Line number (1 - {total}):",
-            parent=self.root, minvalue=1, maxvalue=total)
+        if self.markdown_mode() == "preview":
+            self.set_markdown_mode("code")
+        line = ask_number(self, "Go to Line", f"Line number (1 - {total}):",
+                          1, total)
         if line:
             self._jump_to_line(self.active, line)
 

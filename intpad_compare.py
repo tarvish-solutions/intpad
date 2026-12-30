@@ -9,9 +9,10 @@ import re
 import sys
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox
+from tkinter import filedialog, messagebox, ttk
 
 from intpad_ui import PillButton
+from intpad_widgets import Check
 
 LONG_LINE = 2000        # characters; longer lines are not compared one by one
 COLORS = {
@@ -108,7 +109,7 @@ class CompareWindow:
             return b
 
         button("Compare", self.compare, "accent")
-        button("Edit Texts", self.edit)
+        button("Edit Texts", self.edit, "soft")
         button("\u2191 Previous", lambda: self.step(-1))
         button("\u2193 Next", lambda: self.step(1))
         button("Swap", self.swap)
@@ -117,11 +118,9 @@ class CompareWindow:
         self.ignore_case = tk.BooleanVar(value=False)
         for label, var in (("Ignore spaces", self.ignore_space),
                            ("Ignore capitals", self.ignore_case)):
-            tk.Checkbutton(
-                bar, text=label, variable=var, command=self._option_changed,
-                bg=c["panel_alt"], fg=c["text"], selectcolor=c["panel"],
-                activebackground=c["panel_alt"], activeforeground=c["text"],
-                font=(app.ui_font, 10)).pack(side=tk.LEFT, padx=6)
+            Check(bar, label, var, c, (app.ui_font, 10),
+                  command=self._option_changed, bg_key="panel_alt").pack(
+                      side=tk.LEFT, padx=6)
 
         self.summary = tk.StringVar(
             value="Paste or open a text on each side, then press Compare.")
@@ -165,7 +164,7 @@ class CompareWindow:
             text.grid(row=1, column=column + 1, sticky="nsew")
             text.configure(yscrollcommand=lambda a, b, t=text:
                            self._scrolled(t, a, b))
-            bar_x = tk.Scrollbar(body, orient=tk.HORIZONTAL,
+            bar_x = ttk.Scrollbar(body, orient=tk.HORIZONTAL,
                                  command=lambda *a, t=text: self._xview(t, *a))
             bar_x.grid(row=2, column=column, columnspan=2, sticky="we")
             text.configure(xscrollcommand=lambda a, b, t=text, s=bar_x:
@@ -177,7 +176,8 @@ class CompareWindow:
                 widget.bind("<Button-5>", self._wheel)
             self.texts.append(text)
             self.numbers.append(number)
-        self.vbar = tk.Scrollbar(body, orient=tk.VERTICAL, command=self._yview)
+        self.vbar = ttk.Scrollbar(body, orient=tk.VERTICAL,
+                                  command=self._yview)
         self.vbar.grid(row=1, column=4, sticky="ns")
 
         shades = COLORS.get(app.theme, COLORS["light"])
