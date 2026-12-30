@@ -88,19 +88,20 @@ var me=detect(),box=document.getElementById("cards"),main=document.getElementByI
 function times(n){return n.toLocaleString("en")+" download"+(n===1?"":"s");}
 // releases: what the GitHub API returned, or null if it could not be reached
 function show(releases){
-  var latest=null,total=0,counts={mac:0,win:0,linux:0};
+  var total=0,counts={mac:0,win:0,linux:0},from={};
   (releases||[]).forEach(function(r){
     if(r.draft||r.prerelease)return;
-    if(!latest)latest=r;
+    // Newest first. A new release can lack a file while its build is still
+    // running, so each system takes the newest release that has its file.
     r.assets.forEach(function(a){Object.keys(FILES).forEach(function(k){
-      if(a.name.slice(-FILES[k].ext.length)===FILES[k].ext){counts[k]+=a.download_count;total+=a.download_count;}});});
+      if(a.name.slice(-FILES[k].ext.length)===FILES[k].ext){counts[k]+=a.download_count;total+=a.download_count;
+        if(!from[k])from[k]={asset:a,version:r.tag_name.replace(/^v/,"")};}});});
   });
   box.textContent="";
   ["mac","win","linux"].forEach(function(k){
     var f=FILES[k],c=document.createElement("div"),href="",size="";
-    (latest?latest.assets:[]).forEach(function(a){
-      if(a.name.slice(-f.ext.length)===f.ext){href=a.browser_download_url;
-        size=a.size<1048576?Math.round(a.size/1024)+" KB":Math.round(a.size/1048576)+" MB";}});
+    if(from[k]){var a=from[k].asset;href=a.browser_download_url;
+      size=a.size<1048576?Math.round(a.size/1024)+" KB":Math.round(a.size/1048576)+" MB";}
     if(!releases)href=LATEST;
     c.className="card"+(k===me?" me":"");
     c.innerHTML=(k===me?'<span class="badge">Recommended for your computer</span>':"")+"<h3>"+f.label+"</h3><p>"+f.sub+"</p>"+
@@ -108,7 +109,7 @@ function show(releases){
       (href&&counts[k]>=SHOW_FROM?'<p class="count">'+times(counts[k])+"</p>":"");
     box.appendChild(c);
     if(k===me&&href){main.href=href;main.textContent="Download for "+f.label;}
-    if(k==="win"&&me==="win"&&href&&latest){var v=document.getElementById("ver");v.textContent="Version "+latest.tag_name.replace(/^v/,"");v.hidden=false;}
+    if(k==="win"&&me==="win"&&from[k]){var v=document.getElementById("ver");v.textContent="Version "+from[k].version;v.hidden=false;}
   });
   if(total>=SHOW_FROM)note.textContent="Free for Mac, Windows and Linux · "+times(total)+" so far";
 }
