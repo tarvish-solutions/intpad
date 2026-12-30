@@ -43,7 +43,7 @@ import tkinter.font as tkfont
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 APP_NAME = "IntPad++"
-APP_VERSION = "1.0.3"
+APP_VERSION = "1.0.4"
 APP_TAGLINE = "IntPad++ - notes that understand what you mean"
 DEV_NAME = "Vikas"
 # One line about the maker - edit freely.
@@ -3848,6 +3848,14 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
             "Ctrl+0        Reset zoom\n"
             "(Use Cmd instead of Ctrl on macOS)",
         )
+
+    def notes_folder_hint(self):
+        """The folder smart search starts with, as shown in the welcome tour."""
+        folder = default_notes_dir()
+        try:
+            return " \u25b8 ".join(folder.relative_to(Path.home()).parts)
+        except ValueError:
+            return str(folder)
 
     caption = APP_TAGLINE
     version = APP_VERSION

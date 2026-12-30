@@ -40,13 +40,25 @@ def _corner(r, bw, fill, outline, bg):
     return rows
 
 
+def rounded_points(x1, y1, x2, y2, r, steps=12):
+    """Outline of a rounded rectangle, clockwise from the top-left corner."""
+    r = max(0, min(r, (x2 - x1) / 2, (y2 - y1) / 2))
+    points = []
+    for cx, cy, start in ((x1 + r, y1 + r, 180), (x2 - r, y1 + r, 270),
+                          (x2 - r, y2 - r, 0), (x1 + r, y2 - r, 90)):
+        for i in range(steps + 1):
+            angle = math.radians(start + 90 * i / steps)
+            points += [cx + r * math.cos(angle), cy + r * math.sin(angle)]
+    return points
+
+
 def round_rect(cv, x1, y1, x2, y2, r, fill, outline, bg, width=1, tags=()):
     """Draw a rounded rectangle on canvas cv, which sits on colour bg."""
     if not SMOOTH_WITH_IMAGES:
-        pts = [x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y2 - r, x2, y2,
-               x2 - r, y2, x1 + r, y2, x1, y2, x1, y2 - r, x1, y1 + r, x1, y1]
-        return cv.create_polygon(pts, smooth=True, fill=fill, outline=outline,
-                                 width=width, tags=tags)
+        # macOS smooths polygons itself, so trace real quarter circles. (Tk's
+        # smooth=True spline gives lopsided, pinched corners.)
+        return cv.create_polygon(rounded_points(x1, y1, x2, y2, r), fill=fill,
+                                 outline=outline, width=width, tags=tags)
     x1, y1, x2, y2 = (int(round(v)) for v in (x1, y1, x2, y2))
     w, h = max(1, x2 - x1), max(1, y2 - y1)
     r = max(0, min(int(round(r)), w // 2, h // 2))
@@ -829,7 +841,7 @@ class WelcomeWindow:
         self.sign = tk.Text(top, bg=c["bg"], fg=c["text"], height=3, width=52,
                             wrap="word", bd=0, highlightthickness=0,
                             relief="flat", padx=0, pady=0, cursor="arrow",
-                            font=(app.ui_font, 13, "italic"), takefocus=0,
+                            font=(app.ui_font, 13), takefocus=0,
                             insertwidth=0, state="disabled")
         self.sign.tag_configure("c", justify="center")
         self.sign.tag_configure("done", foreground=c["text"])
@@ -897,8 +909,9 @@ class WelcomeWindow:
                 text=("Version " + app.version + "\n"
                       "Runs fully on your device. No account, no tracking."
                       if from_about else
-                      "You're ready. Open a folder of notes from Settings and "
-                      "start asking."))
+                      "You're ready. Smart search starts with one folder:\n"
+                      + app.notes_folder_hint() + "\n"
+                      "Add your own with Search \u25b8 Add Folder to Library."))
             self._icon("initial")
             if from_about:          # developer line lives in About only
                 self._type(app.dev_signature)
