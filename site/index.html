@@ -72,7 +72,8 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:70px 0 46px}
 </div>
 <script>
 // Files come from the latest GitHub release, so GitHub counts each download.
-var REPO="vikaskonaparthi/intpad",LATEST="https://github.com/"+REPO+"/releases/latest";
+// Real GitHub counts, shown once they reach SHOW_FROM.
+var SHOW_FROM=50,REPO="vikaskonaparthi/intpad",LATEST="https://github.com/"+REPO+"/releases/latest";
 var FILES={
   mac:{label:"macOS",sub:"macOS 12 or later · Apple silicon",ext:".dmg"},
   win:{label:"Windows",sub:"Windows 10 or 11 · 64-bit",ext:".exe"},
@@ -101,11 +102,11 @@ function show(releases){
     c.className="card"+(k===me?" me":"");
     c.innerHTML=(k===me?'<span class="badge">Recommended for your computer</span>':"")+"<h3>"+f.label+"</h3><p>"+f.sub+"</p>"+
       '<a class="btn'+(href?"":" off")+'"'+(href?' href="'+href+'"':"")+">"+(href?"Download"+(size?" · "+size:""):"Coming soon")+"</a>"+
-      (releases&&href?'<p class="count">'+times(counts[k])+"</p>":"");
+      (href&&counts[k]>=SHOW_FROM?'<p class="count">'+times(counts[k])+"</p>":"");
     box.appendChild(c);
     if(k===me&&href){main.href=href;main.textContent="Download for "+f.label;}
   });
-  if(releases&&latest)note.textContent="Free for Mac, Windows and Linux · "+times(total)+" so far";
+  if(total>=SHOW_FROM)note.textContent="Free for Mac, Windows and Linux · "+times(total)+" so far";
 }
 show(null);
 fetch("https://api.github.com/repos/"+REPO+"/releases")
