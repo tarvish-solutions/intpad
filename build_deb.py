@@ -29,7 +29,7 @@ Exec=intpad %F
 Icon=intpad
 Terminal=false
 Categories=Utility;TextEditor;
-MimeType=text/plain;
+MimeType=text/plain;text/markdown;
 """
 
 CONTROL = """Package: intpad

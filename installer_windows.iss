@@ -2,7 +2,7 @@
 ; build_windows.ps1 builds the app folder and then runs this script.
 
 #define AppName "IntPad++"
-#define AppVersion "1.0.9"
+#define AppVersion "1.0.10"
 #define AppPublisher "Vikas"
 #define AppExe "IntPad.exe"
 
@@ -12,7 +12,7 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#AppPublisher}
-VersionInfoVersion=1.0.9.0
+VersionInfoVersion=1.0.10.0
 VersionInfoDescription=IntPad - Notepad++ style editor with smart search
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
@@ -24,6 +24,7 @@ UninstallDisplayIcon={app}\{#AppExe}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+ChangesAssociations=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -40,6 +41,16 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"
+
+Name: "mdopenwith"; Description: "Show IntPad++ under 'Open with' for Markdown files"; GroupDescription: "File types:"
+
+[Registry]
+; adds a choice under "Open with"; the current default app is left alone
+Root: HKA; Subkey: "Software\Classes\IntPad.Markdown"; ValueType: string; ValueData: "Markdown file"; Flags: uninsdeletekey; Tasks: mdopenwith
+Root: HKA; Subkey: "Software\Classes\IntPad.Markdown\DefaultIcon"; ValueType: string; ValueData: "{app}\{#AppExe},0"; Tasks: mdopenwith
+Root: HKA; Subkey: "Software\Classes\IntPad.Markdown\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: mdopenwith
+Root: HKA; Subkey: "Software\Classes\.md\OpenWithProgids"; ValueType: string; ValueName: "IntPad.Markdown"; ValueData: ""; Flags: uninsdeletevalue; Tasks: mdopenwith
+Root: HKA; Subkey: "Software\Classes\.markdown\OpenWithProgids"; ValueType: string; ValueName: "IntPad.Markdown"; ValueData: ""; Flags: uninsdeletevalue; Tasks: mdopenwith
 
 [Files]
 Source: "build\windows\IntPad\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

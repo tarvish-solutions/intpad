@@ -47,7 +47,7 @@ import tkinter.font as tkfont
 from tkinter import filedialog, messagebox, ttk
 
 APP_NAME = "IntPad++"
-APP_VERSION = "1.0.9"
+APP_VERSION = "1.0.10"
 APP_TAGLINE = "IntPad++ - notes that understand what you mean"
 DEV_NAME = "Vikas"
 
@@ -2818,6 +2818,9 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
             eol = detect_eol(raw)
             text = self.read_text_file(p, raw)
             pane = EditorPane(self, path=str(p), text=text, eol=eol)
+            # a Markdown file opens ready to read; "Code" is one click away
+            if pane.language == "Markdown" and text.strip() and not line:
+                pane.md_mode = "preview"
             self.docs.append(pane)
             self.place_panes()
             self.add_recent(str(p))

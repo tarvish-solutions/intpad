@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP_VERSION="1.0.9"
+APP_VERSION="1.0.10"
 python3 -c "import tkinter" 2>/dev/null || {
   echo "Python Tk is missing. Install python3-tk (Debian/Ubuntu) or python3-tkinter (Fedora)."; exit 1; }
 
@@ -39,7 +39,7 @@ Exec=@INSTALL@/IntPad/IntPad %F
 Icon=@INSTALL@/intpad.png
 Terminal=false
 Categories=Utility;TextEditor;
-MimeType=text/plain;
+MimeType=text/plain;text/markdown;
 DESK
 cat > "$OUT/install.sh" <<'INST'
 #!/usr/bin/env bash
