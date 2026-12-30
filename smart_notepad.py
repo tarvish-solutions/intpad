@@ -37,13 +37,14 @@ from intpad_macro import MacroFeatures
 from intpad_column import ColumnFeatures
 from intpad_split import SplitFeatures, make_view_class
 from intpad_plugins import PluginFeatures
+from intpad_compare import CompareFeatures
 from intpad_tools import (find_secrets, mask_secrets, find_placeholders,
                          fill_placeholders, clean_paste, topic_words)
 import tkinter.font as tkfont
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 APP_NAME = "IntPad++"
-APP_VERSION = "1.0.4"
+APP_VERSION = "1.0.5"
 APP_TAGLINE = "IntPad++ - notes that understand what you mean"
 DEV_NAME = "Vikas"
 # One line about the maker - edit freely.
@@ -1587,7 +1588,7 @@ class _DockShim:
 
 
 class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
-                PluginFeatures):
+                PluginFeatures, CompareFeatures):
     def __init__(self, root: tk.Tk):
         self.root = root
         self.config = load_config()
@@ -1772,6 +1773,8 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
                           "Find (Ctrl+F)")
         self._tool_button(left, "History", self.show_history,
                           "Version history (Ctrl+Shift+H)")
+        self._tool_button(left, "Compare", self.show_compare,
+                          "Compare two texts side by side")
 
         right = tk.Frame(self.toolbar, bg=c["panel_alt"])
         right.pack(side=tk.RIGHT, padx=10)
@@ -2392,6 +2395,8 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
         search_menu.add_command(label="Find Previous", accelerator="Shift+F3",
                                 command=self.find_previous)
         search_menu.add_command(label="Find All", command=self.find_all)
+        search_menu.add_command(label="Compare Texts...",
+                                command=self.show_compare)
         search_menu.add_separator()
         search_menu.add_command(label="Go to Line...", accelerator=acc("G"),
                                 command=self.go_to_line)
