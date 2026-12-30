@@ -2,7 +2,7 @@
 
 Paste or open a text on each side, then press Compare: matching lines sit on
 the same row, differences are coloured and the changed characters inside a
-line stand out. CompareFeatures is mixed into the main application class.
+line stand out. Both sides stay editable; the colours follow your typing. CompareFeatures is mixed into the main application class.
 """
 import difflib
 import re
@@ -85,6 +85,7 @@ class CompareWindow:
         c = self.c = app.colors()
         self.rows, self.blocks, self.block = [], [], -1
         self.showing_result = False
+        self.history, self._job, self.leader = [], None, None
         top = self.top = tk.Toplevel(app.root, bg=c["panel"])
         top.title("Compare Texts - IntPad++")
         width = min(1200, top.winfo_screenwidth() - 80)
@@ -162,11 +163,14 @@ class CompareWindow:
                            selectforeground=c["text"], padx=8, undo=True,
                            **look)
             text.grid(row=1, column=column + 1, sticky="nsew")
-            text.configure(yscrollcommand=self._scrolled)
+            text.configure(yscrollcommand=lambda a, b, t=text:
+                           self._scrolled(t, a, b))
             bar_x = tk.Scrollbar(body, orient=tk.HORIZONTAL,
-                                 command=text.xview)
+                                 command=lambda *a, t=text: self._xview(t, *a))
             bar_x.grid(row=2, column=column, columnspan=2, sticky="we")
-            text.configure(xscrollcommand=bar_x.set)
+            text.configure(xscrollcommand=lambda a, b, t=text, s=bar_x:
+                           self._xscrolled(t, s, a, b))
+            self._bind_editing(text, mod)
             for widget in (text, number):
                 widget.bind("<MouseWheel>", self._wheel)
                 widget.bind("<Button-4>", self._wheel)
@@ -185,6 +189,8 @@ class CompareWindow:
             widget.tag_configure("here", underline=True)
             widget.tag_raise("sel")
         self.sources = ["", ""]
+        for side in (0, 1):
+            self._number(side)
         self.texts[0].focus_set()
 
     # -- scrolling: the two sides move together --------------------------------
@@ -192,21 +198,160 @@ class CompareWindow:
         return self.texts + self.numbers
 
     def _yview(self, *args):
-        for widget in self._all():
-            widget.yview(*args)
+        self.leader = self.texts[0]
+        self.texts[0].yview(*args)
 
-    def _scrolled(self, first, last):
-        self.vbar.set(first, last)
-        for widget in self._all():
-            if abs(widget.yview()[0] - float(first)) > 1e-6:
-                widget.yview_moveto(first)
+    def _scrolled(self, text, first, last):
+        """Up and down: line numbers follow their text, and the side you are
+        using takes the other along."""
+        side = self.texts.index(text)
+        number = self.numbers[side]
+        number.yview_moveto(first)
+        if side == 0:
+            self.vbar.set(first, last)
+        if text is self.leader:
+            other = self.texts[1 - side]
+            if abs(other.yview()[0] - float(first)) > 1e-6:
+                if self.showing_result:     # same rows on both sides
+                    other.yview_moveto(first)
+                else:                       # keep the same line at the top
+                    other.yview(text.index("@0,0"))
+
+    def _number(self, side):
+        """Plain line numbers, while the sides are not lined up yet."""
+        text, number = self.texts[side], self.numbers[side]
+        count = int(text.index("end-1c").split(".")[0])
+        number.configure(state=tk.NORMAL)
+        number.delete("1.0", tk.END)
+        number.insert("1.0", "\n".join(map(str, range(1, count + 1))), "right")
+        number.configure(state=tk.DISABLED)
+        number.yview_moveto(text.yview()[0])
+
+    def _xview(self, text, *args):
+        self.leader = text
+        text.xview(*args)
+
+    def _xscrolled(self, text, bar, first, last):
+        """Sideways scrolling: the side you are using takes the other along."""
+        bar.set(first, last)
+        if text is not self.leader:
+            return
+        for other in self.texts:
+            if other is not text and abs(other.xview()[0] - float(first)) > 1e-6:
+                other.xview_moveto(first)
+
+    def _lead(self, event):
+        self.leader = event.widget
 
     def _wheel(self, e):
+        side = (self.texts if e.widget in self.texts else self.numbers
+                ).index(e.widget)
+        self.leader = self.texts[side]
         if getattr(e, "num", None) in (4, 5):
             step = -3 if e.num == 4 else 3
         else:
             step = -3 if e.delta > 0 else 3
-        self._yview("scroll", step, "units")
+        self.leader.yview("scroll", step, "units")
+        return "break"
+
+    # -- typing in either side ----------------------------------------------------
+    def _bind_editing(self, text, mod):
+        for event in ("<FocusIn>", "<ButtonPress>", "<KeyPress>",
+                      "<Shift-MouseWheel>"):
+            text.bind(event, self._lead, add="+")
+        text.bind("<KeyPress>", self._leave_padding, add="+")
+        text.bind("<ButtonRelease-1>", self._leave_padding, add="+")
+        text.bind("<<Modified>>", self._typed)
+        text.bind("<<Undo>>", self._undo)
+        text.bind("<<Redo>>", lambda e: "break" if self.showing_result else None)
+        text.bind(f"<{mod}-Return>", lambda e: (self.compare(), "break")[1])
+
+    def _leave_padding(self, event):
+        """Keep the cursor out of the filler spaces after a line's end."""
+        text = event.widget
+        pad = text.tag_nextrange("pad", "insert linestart", "insert lineend")
+        if pad and text.compare("insert", ">", pad[0]):
+            text.mark_set("insert", pad[0])
+
+    def _typed(self, event):
+        text = event.widget
+        if not text.edit_modified():
+            return
+        text.edit_modified(False)
+        if not self.showing_result:
+            self._number(self.texts.index(text))
+        else:
+            if self._job:
+                self.top.after_cancel(self._job)
+            self._job = self.top.after(700, self.refresh)
+
+    def _lines(self, side):
+        """The real lines of an aligned side, without filler rows and spaces."""
+        text = self.texts[side]
+        real = []
+        for n in range(1, int(text.index("end-1c").split(".")[0]) + 1):
+            start, end = f"{n}.0", f"{n}.end"
+            pad = text.tag_nextrange("pad", start, end)
+            line = (text.get(start, pad[0]) + text.get(pad[1], end) if pad
+                    else text.get(start, end))
+            if line or "gap" not in text.tag_names(start):
+                real.append((n, line))
+        return real
+
+    def current_texts(self):
+        if not self.showing_result:
+            return [t.get("1.0", "end-1c") for t in self.texts]
+        texts = []
+        for side in (0, 1):
+            lines = [line for _n, line in self._lines(side)]
+            text = "\n".join(lines)
+            if lines and (lines[-1] == "" or self.sources[side].endswith("\n")):
+                text += "\n"
+            texts.append(text)
+        return texts
+
+    def refresh(self):
+        """Compare again after typing, keeping the cursor and the view."""
+        if self._job:
+            self.top.after_cancel(self._job)
+            self._job = None
+        if not self.showing_result:
+            return
+        texts = self.current_texts()
+        if texts != self.sources:
+            self.history.append(self.sources)
+            del self.history[:-100]
+        self._redraw(texts)
+
+    def _redraw(self, texts):
+        focus = self.top.focus_get()
+        side = self.texts.index(focus) if focus in self.texts else None
+        if side is not None:
+            row, column = map(int, focus.index("insert").split("."))
+            number = max(1, sum(n <= row for n, _l in self._lines(side)))
+            pad = focus.tag_nextrange("pad", f"{row}.0", f"{row}.end")
+            if pad:
+                column = min(column, int(pad[0].split(".")[1]))
+        y, x = self.texts[0].yview()[0], self.texts[0].xview()[0]
+        self.sources = texts
+        self._render()
+        for widget in self._all():
+            widget.yview_moveto(y)
+        for widget in self.texts:
+            widget.xview_moveto(x)
+        if side is not None:
+            for row, entry in enumerate(self.rows, 1):
+                if entry[1 + side * 2] == number:
+                    focus.mark_set("insert", f"{row}.{column}")
+                    focus.see("insert")
+                    break
+
+    def _undo(self, _event=None):
+        if not self.showing_result:
+            return None
+        self.refresh()
+        if self.history:
+            self._redraw(self.history.pop())
         return "break"
 
     # -- filling the two sides --------------------------------------------------
@@ -245,7 +390,8 @@ class CompareWindow:
 
     def swap(self):
         self.edit()
-        first, second = (t.get("1.0", "end-1c") for t in self.texts)
+        first, second = self.texts[0].get("1.0", "end-1c"), \
+            self.texts[1].get("1.0", "end-1c")
         names = [n.get() for n in self.names]
         names = [{"Left": "Right", "Right": "Left"}.get(n, n)
                  for n in names[::-1]]
@@ -268,16 +414,17 @@ class CompareWindow:
         """Back from the aligned result to the two plain, editable texts."""
         if not self.showing_result:
             return
+        if self._job:
+            self.top.after_cancel(self._job)
+            self._job = None
+        self.sources = self.current_texts()
         self.showing_result = False
+        self.history = []
         for side, widget in enumerate(self.texts):
-            widget.configure(state=tk.NORMAL)
             widget.delete("1.0", tk.END)
             widget.insert("1.0", self.sources[side])
             widget.edit_reset()
-            number = self.numbers[side]
-            number.configure(state=tk.NORMAL)
-            number.delete("1.0", tk.END)
-            number.configure(state=tk.DISABLED)
+            self._number(side)
         self.rows, self.blocks, self.block = [], [], -1
         self.summary.set("Edit the texts, then press Compare.")
 
@@ -288,10 +435,16 @@ class CompareWindow:
     def compare(self):
         self.edit()
         self.sources = [t.get("1.0", "end-1c") for t in self.texts]
+        self.showing_result = True
+        self._render()
+        if self.blocks:
+            self.step(1)
+
+    def _render(self):
+        """Lay the two sources out row by row and colour the differences."""
         self.rows = align(*self.sources, ignore_space=self.ignore_space.get(),
                           ignore_case=self.ignore_case.get())
         self.blocks, self.block = difference_blocks(self.rows), -1
-        self.showing_result = True
         for side, widget in enumerate(self.texts):
             widget.delete("1.0", tk.END)
             widget.insert("1.0", "\n".join(r[2 + side * 2] for r in self.rows))
@@ -302,6 +455,13 @@ class CompareWindow:
                 str(r[1 + side * 2] or "") for r in self.rows), "right")
             number.configure(state=tk.DISABLED)
         for line, (kind, ln, a, rn, b) in enumerate(self.rows, 1):
+            # filler spaces give both sides the same width, so that they can
+            # scroll sideways together
+            width = max(len(a), len(b))
+            for side, widget in enumerate(self.texts):
+                short = width - len((a, b)[side])
+                if short:
+                    widget.insert(f"{line}.end", " " * short, "pad")
             if kind == "same":
                 continue
             spans = changed_spans(a, b) if kind == "changed" else ([], [])
@@ -312,10 +472,9 @@ class CompareWindow:
                 for start, end in spans[side]:
                     widget.tag_add("mark", f"{line}.{start}", f"{line}.{end}")
         for widget in self.texts:
-            widget.configure(state=tk.DISABLED)
+            widget.edit_reset()
+            widget.edit_modified(False)
         self._describe()
-        if self.blocks:
-            self.step(1)
 
     def _describe(self):
         counts = {k: sum(r[0] == k for r in self.rows)
