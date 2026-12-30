@@ -58,6 +58,14 @@ def draw_icon(size: int) -> Image.Image:
     return base.resize((size, size), Image.LANCZOS)
 
 
+def mac_icon(size: int) -> Image.Image:
+    """macOS icons keep a clear margin: the art fills 824 of 1024 points."""
+    art = round(size * 824 / 1024)
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    canvas.paste(draw_icon(art), ((size - art) // 2,) * 2)
+    return canvas
+
+
 def main():
     out = Path(__file__).resolve().parent / "assets"
     out.mkdir(exist_ok=True)
@@ -80,7 +88,7 @@ def main():
             "icon_512x512.png": 512, "icon_512x512@2x.png": 1024,
         }
         for name, sz in mapping.items():
-            draw_icon(sz).save(iconset / name)
+            mac_icon(sz).save(iconset / name)
         subprocess.run(["iconutil", "-c", "icns", str(iconset),
                         "-o", str(out / "icon.icns")], check=True)
         print(f"Wrote {out / 'icon.icns'}")

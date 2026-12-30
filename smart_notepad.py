@@ -43,7 +43,7 @@ import tkinter.font as tkfont
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 APP_NAME = "IntPad++"
-APP_VERSION = "1.0.2"
+APP_VERSION = "1.0.3"
 APP_TAGLINE = "IntPad++ - notes that understand what you mean"
 DEV_NAME = "Vikas"
 # One line about the maker - edit freely.
@@ -1717,6 +1717,8 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
         return THEMES[self.theme]
 
     def _set_app_icon(self):
+        if IS_MAC and getattr(sys, "frozen", False):
+            return              # keep the bundle's icon, which has a margin
         png = resource_path("assets/icon.png")
         if png.exists():
             try:
@@ -2192,11 +2194,26 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
         self.find_tab = tk.Frame(self.dock_stack, bg=c["panel"])
         self.find_tab.place(x=0, y=0, relwidth=1, relheight=1)
         self.smart_tab.lift()
-        self.find_count_var = tk.StringVar(value="No search yet.")
+        find_row = tk.Frame(self.find_tab, bg=c["panel"])
+        find_row.pack(fill=tk.X, padx=14)
+        self.find_row = find_row
+        self.match_var = tk.StringVar()
+        fbtn = PillButton(find_row, "Find", self.run_match_search,
+                          (self.ui_font, 10), c, "accent", "panel",
+                          padx=16, pady=9)
+        fbtn.pack(side=tk.RIGHT, padx=(8, 0))
+        self.match_field = RoundedField(find_row, self.match_var,
+                                        (self.ui_font, 12), c, "panel",
+                                        self.run_match_search)
+        self.match_field.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        self._pills += [fbtn, self.match_field]
+        self.find_count_var = tk.StringVar(
+            value="Type a word and press Enter to list every line that has "
+                  "it in your open files.")
         self.find_count_label = tk.Label(
             self.find_tab, textvariable=self.find_count_var,
             bg=c["panel"], fg=c["muted"], font=(self.ui_font, 9),
-            anchor="w")
+            anchor="w", justify="left", wraplength=340)
         self.find_count_label.pack(fill=tk.X, padx=10, pady=(8, 4))
         self.find_tree = ttk.Treeview(
             self.find_tab, columns=("file", "line", "text"), show="headings",
@@ -2530,6 +2547,7 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
         self.smart_preview_path.configure(bg=c["panel"], fg=c["muted"])
         self.smart_preview.configure(bg=c["panel_alt"], fg=c["text"])
         self.find_count_label.configure(bg=c["panel"], fg=c["muted"])
+        self.find_row.configure(bg=c["panel"])
 
         style = ttk.Style()
         style.theme_use("clam")
@@ -3128,7 +3146,7 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
             w.destroy()
         chips = analysis.get("chips") or []
         if chips:
-            tk.Label(self.smart_chips, text="Refine:", bg=c["panel"],
+            tk.Label(self.smart_chips, text="Add to search:", bg=c["panel"],
                      fg=c["muted"], font=(self.ui_font, 9)).pack(side=tk.LEFT)
         for word in chips:
             lbl = tk.Label(self.smart_chips, text=word, bg=c["selection"],
@@ -3391,6 +3409,20 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
         d = self.dialog
         targets = list(self.docs) if d.alldocs_var.get() else (
             [self.active.doc] if self.active else [])
+        count = self._list_matches(pat, targets)
+        d.set_status(f"Find all: {count} match(es)")
+        self.status(f"Find all: {count} match(es)")
+
+    def run_match_search(self):
+        """The search box of the Matches tab: plain words, all open files."""
+        word = self.match_var.get()
+        if not word:
+            return
+        count = self._list_matches(
+            re.compile(re.escape(word), re.IGNORECASE), list(self.docs))
+        self.status(f"{count} match(es) for '{word}'")
+
+    def _list_matches(self, pat, targets):
         results = []
         limit = 2000
         for pane in targets:
@@ -3430,11 +3462,10 @@ class IntPadApp(EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
         if not self.dock_var.get():
             self.dock_var.set(True)
             self.toggle_dock()
-        d.set_status(f"Find all: {len(results)} match(es)")
-        self.status(f"Find all: {len(results)} match(es)")
         if results:
             first = self.find_tree.get_children()
             self.find_tree.selection_set(first[0])
+        return len(results)
 
     def _find_pane_by_path(self, path):
         if not path:
