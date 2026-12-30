@@ -179,8 +179,8 @@ Python. Users install it with `sudo apt install ./intpad_1.0.0_amd64.deb`.
 GitHub for every push to `main` and every pull request, and tests that the
 Ubuntu package opens. To release, set the
 version in `smart_notepad.py`, `installer_windows.iss` and `version_info.txt`,
-then push a matching tag such as `v1.0.0`. The build prepares a draft release
-that you publish yourself. The download page offers the files of the latest
+then push a matching tag such as `v1.0.0`. The build publishes the release.
+The download page offers the files of the latest
 published release and shows how often each was downloaded.
 
 ## About “untrusted app” warnings
