@@ -155,6 +155,7 @@ class MarkdownView(tk.Frame):
         self.text.configure(yscrollcommand=self.bar.set)
         self.links, self.urls = 0, {}
         self._job = None
+        self._position = 0.0
         self.text.tag_bind("link_area", "<Button-1>", self._open_link)
         self.text.tag_bind("link_area", "<Enter>", self._over_link)
         self.text.tag_bind("link_area", "<Motion>", self._over_link)
@@ -226,18 +227,18 @@ class MarkdownView(tk.Frame):
 
     def render(self, source):
         t = self.text
-        position = t.yview()[0]
-        self.style()
-        t.configure(state=tk.NORMAL)
-        t.delete("1.0", tk.END)
-        for name in t.tag_names():
-            if name.startswith("url"):
-                t.tag_delete(name)
-        self.links, self.urls, previous = 0, {}, None
         if self._job:
+            # half drawn: where it is now is not where the reader was
             self.after_cancel(self._job)
             self._job = None
-        self._render_some(iter(blocks(source)), previous, position)
+        else:
+            self._position = t.yview()[0]
+        self.style()
+        t.configure(state=tk.NORMAL)
+        # link tags are kept and used again: removing thousands took seconds
+        t.delete("1.0", tk.END)
+        self.links, self.urls = 0, {}
+        self._render_some(iter(blocks(source)), None, self._position)
 
     def _render_some(self, rest, previous, position):
         """Add blocks for a moment, then let the window breathe."""

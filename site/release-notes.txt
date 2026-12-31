@@ -1,3 +1,7 @@
+## 1.0.17
+- The Markdown preview keeps your place while you edit.
+- Big Markdown previews start redrawing sooner.
+
 ## 1.0.16
 - One Undo now brings your text back after Replace All.
 - Undo and redo are fixed for files with very long lines.
