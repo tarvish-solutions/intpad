@@ -1005,6 +1005,15 @@ def key_names(text, platform=None):
     return text.replace("Ctrl+", "Cmd+").replace("Alt+", "Option+")
 
 
+def line_up(table):
+    """"keys  what they do" lines, with the second column level."""
+    rows = [re.split(r" {2,}| (?=Previous tab)", line, maxsplit=1)
+            for line in table.rstrip("\n").split("\n")]
+    width = max(len(r[0]) for r in rows if len(r) > 1) + 2
+    return "\n".join(r[0].ljust(width) + r[1] if len(r) > 1 else r[0]
+                     for r in rows)
+
+
 UNSAVED_DOT = "#5f7fff"       # marks a tab with unsaved text
 
 

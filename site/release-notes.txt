@@ -1,3 +1,6 @@
+## 1.0.19
+- Option shortcuts and Cmd+Y redo now work on the Mac.
+
 ## 1.0.18
 - Mac menus and tips now show Cmd and Option where those are the keys.
 

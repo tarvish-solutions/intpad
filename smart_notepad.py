@@ -34,7 +34,7 @@ from intpad_npp import NppFeatures, detect_encoding, encoding_name
 from intpad_ui import (messagebox, surface, button_look,
                        PillButton, HistoryDialog, SegControl, RoundedField, round_rect,
                       FillDialog, SlimScrollbar, TabPill, HAND, WelcomeWindow,
-                      replace_text, key_names)
+                      replace_text, key_names, line_up)
 from intpad_versions import VersionStore
 from intpad_edit import EditFeatures
 from intpad_macro import MacroFeatures
@@ -53,6 +53,7 @@ from intpad_viewmenu import ViewMenuFeatures
 from intpad_editmenu import EditMenuFeatures
 from intpad_import import ImportFeatures
 import intpad_longline
+import intpad_mackeys
 from intpad_session import SessionFeatures
 from intpad_tabs import TabFeatures
 from intpad_marks import MarkFeatures
@@ -70,7 +71,7 @@ import tkinter.font as tkfont
 from tkinter import filedialog, ttk
 
 APP_NAME = "IntPad++"
-APP_VERSION = "1.0.18"
+APP_VERSION = "1.0.19"
 APP_TAGLINE = "IntPad++ - notes that understand what you mean"
 DEV_NAME = "Vikas"
 
@@ -2601,7 +2602,7 @@ class IntPadApp(ImportFeatures, EditMenuFeatures, ViewMenuFeatures, RunFeatures,
         column_menu = tk.Menu(edit_menu, tearoff=0)
         column_menu.add_command(label="Column Editor...", accelerator="Alt+C",
                                 command=self.column_editor)
-        column_menu.add_command(label="Select: Alt+Drag or Alt+Shift+Arrows",
+        column_menu.add_command(label=key_names("Select: Alt+Drag or Alt+Shift+Arrows"),
                                 state=tk.DISABLED)
         edit_menu.add_cascade(label="Column Editing", menu=column_menu)
         edit_menu.add_command(label="Complete Word", accelerator=key_names("Ctrl+Space"),
@@ -3022,18 +3023,24 @@ class IntPadApp(ImportFeatures, EditMenuFeatures, ViewMenuFeatures, RunFeatures,
         })
 
     def _bind_shortcuts(self):
-        for seq, func in self._shortcut_bindings().items():
-            try:
-                self.root.bind(seq, lambda e, f=func: (f(), "break")[1])
-            except Exception:
-                pass
+        self._bind_keys(self.root)
 
     def bind_pane_shortcuts(self, text):
-        for seq, func in self._shortcut_bindings().items():
+        self._bind_keys(text)
+
+    def _bind_keys(self, widget):
+        bindings, coded = self._shortcut_bindings(), {}
+        if IS_MAC:
+            bindings, coded = intpad_mackeys.translate(bindings)
+        for seq, func in bindings.items():
             try:
-                text.bind(seq, lambda e, f=func: (f(), "break")[1])
+                widget.bind(seq, lambda e, f=func: (f(), "break")[1])
             except Exception:
                 pass
+        if IS_MAC:
+            widget.bind(intpad_mackeys.ANY, intpad_mackeys.handler(coded))
+            # Tk on the Mac only knows Shift+Cmd+Z
+            widget.event_add("<<Redo>>", "<Command-y>", "<Command-Shift-Z>")
 
     # ---------------- document management ----------------
     def new_tab(self, path=None, text=None, eol="LF", activate=True,
@@ -4373,7 +4380,7 @@ class IntPadApp(ImportFeatures, EditMenuFeatures, ViewMenuFeatures, RunFeatures,
     def show_shortcuts(self):
         messagebox.showinfo(
             "Keyboard Shortcuts",
-            key_names(
+            line_up(key_names(
             "Ctrl+N        New tab\n"
             "Ctrl+O        Open file\n"
             "Ctrl+S        Save\n"
@@ -4408,7 +4415,7 @@ class IntPadApp(ImportFeatures, EditMenuFeatures, ViewMenuFeatures, RunFeatures,
             "Ctrl+Shift+Tab Previous tab\n"
             "Ctrl++ / -    Zoom in / out\n"
             "Ctrl+0        Reset zoom\n"
-            ),
+            )),
         )
 
     def notes_folder_hint(self):

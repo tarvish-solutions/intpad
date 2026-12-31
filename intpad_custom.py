@@ -5,6 +5,7 @@ import sys
 import tkinter as tk
 from tkinter import colorchooser, font as tkfont, ttk
 
+from intpad_mackeys import translate
 from intpad_ui import PillButton, messagebox
 
 MOD = "Command" if sys.platform == "darwin" else "Control"
@@ -194,6 +195,8 @@ class CustomFeatures:
                     f"'{label}'.")
                 return False
         old_sequences = list(self._shortcut_bindings())
+        if sys.platform == "darwin":
+            old_sequences = list(translate(dict.fromkeys(old_sequences))[0])
         if new == default:
             keys.pop(default, None)
         else:
