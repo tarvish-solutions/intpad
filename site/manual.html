@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IntPad++ user manual</title>
+<link rel="icon" href="icon.png?v=2">
+<style>
+:root{--bg:#fbfbfd;--card:#fff;--text:#1d1d1f;--muted:#6e6e73;--line:#e5e5ea;--accent:#5b5bd6}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--text:#f5f5f7;--muted:#98989d;--line:#2c2c2e;--accent:#8a8af0}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,sans-serif}
+main{max-width:860px;margin:0 auto;padding:0 24px 80px}
+nav{display:flex;justify-content:space-between;padding:22px 0;font-weight:600}
+a{color:var(--accent)}nav a{color:var(--muted);text-decoration:none;font-size:15px}
+h1{font-size:42px;letter-spacing:-.02em;margin:30px 0 12px}
+h2{font-size:30px;margin:56px 0 14px;border-bottom:1px solid var(--line);padding-bottom:8px}
+h3{font-size:21px;margin:30px 0 10px}
+.toc{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:15px;margin:24px 0}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+th{color:var(--muted);font-weight:600}td:first-child{width:55%}
+img{display:block;max-width:100%;height:auto;margin:20px auto;border:1px solid var(--line);border-radius:12px}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="index.html">IntPad++</a><a href="index.html#download">Download</a></nav>
+<h1 id="intpad-user-manual">IntPad++ user manual</h1>
+<p>IntPad++ is a free notepad for Windows, Mac and Linux that can find notes by what you meant. This manual lists what it does and where to find each feature.</p>
+<p>Shortcuts are written for Windows and Linux. On a Mac, use <b>Cmd</b> where you see <b>Ctrl</b>.</p>
+<p><img src="manual/main.png" alt="The main window" loading="lazy"></p>
+<div class="toc"><a href="#getting-started">Getting started</a><a href="#tabs">Tabs</a><a href="#files">Files</a><a href="#version-history">Version history</a><a href="#smart-search">Smart Search</a><a href="#find-replace-and-go-to">Find, replace and go to</a><a href="#bookmarks">Bookmarks</a><a href="#smart-tools">Smart Tools</a><a href="#compare-and-merge">Compare and merge</a><a href="#editing">Editing</a><a href="#encodings-and-line-endings">Encodings and line endings</a><a href="#markdown">Markdown</a><a href="#code">Code</a><a href="#view">View</a><a href="#panels">Panels</a><a href="#macros">Macros</a><a href="#run-menu">Run menu</a><a href="#plugins">Plugins</a><a href="#settings">Settings</a><a href="#privacy-and-safety">Privacy and safety</a><a href="#getting-help">Getting help</a></div>
+<h2 id="getting-started">Getting started</h2>
+<ol><li>Download IntPad++ from the <a href="index.html">home page</a> and install it.</li><li>Type straight away. Unsaved tabs come back the next time you open the app.</li><li>To search your own notes, choose <b>Search &gt; Add Folder to Library</b> and pick a folder.</li><li><b>Help &gt; Welcome Tour</b> shows the main ideas again at any time.</li></ol>
+<h2 id="tabs">Tabs</h2>
+<table><tr><th>Feature</th><th>How to use it</th></tr><tr><td>New tab</td><td>Ctrl+N, or double-click empty space in the tab bar</td></tr><tr><td>Close a tab</td><td>Ctrl+W</td></tr><tr><td>Close all tabs</td><td>Ctrl+Shift+W</td></tr><tr><td>Close only unchanged tabs</td><td>File &gt; Close All Unchanged</td></tr><tr><td>Close other tabs, or tabs to the left or right</td><td>Right-click a tab, or File &gt; More File Tools</td></tr><tr><td>Reopen a closed tab</td><td>Ctrl+Shift+T</td></tr><tr><td>Pin or colour a tab</td><td>Right-click the tab</td></tr><tr><td>Unsaved marker</td><td>A blue dot shows a tab with unsaved text</td></tr><tr><td>Go to a tab by number, first, last, next or previous</td><td>View menu &gt; Tab</td></tr><tr><td>Move a tab forward or backward</td><td>View menu &gt; Tab</td></tr><tr><td>Save question before closing</td><td>You are asked before unsaved text is closed</td></tr></table>
+<h2 id="files">Files</h2>
+<table><tr><th>Feature</th><th>How to use it</th></tr><tr><td>Open a file</td><td>Ctrl+O, or drag files onto the window</td></tr><tr><td>Open a folder as a workspace</td><td>File &gt; Open Folder as Workspace</td></tr><tr><td>Recent files</td><td>File &gt; Open Recent</td></tr><tr><td>Import open tabs and unsaved notes from Notepad, Notepad++ or Nextpad++</td><td>File &gt; Import Tabs from Other Editors</td></tr><tr><td>Save</td><td>Ctrl+S</td></tr><tr><td>Save as</td><td>Ctrl+Shift+S</td></tr><tr><td>Save every tab</td><td>Ctrl+Alt+S</td></tr><tr><td>Rename or move the file</td><td>File &gt; More File Tools &gt; Rename or Move</td></tr><tr><td>Reload from disk</td><td>File &gt; Reload from Disk</td></tr><tr><td>Copy the full path</td><td>File &gt; Copy Full Path</td></tr><tr><td>Open the folder that holds the file</td><td>File &gt; Open Containing Folder</td></tr><tr><td>Make a tab read-only</td><td>File &gt; More File Tools &gt; Read-Only On / Off</td></tr><tr><td>Follow a file that keeps growing, such as a log</td><td>File &gt; More File Tools &gt; Monitor File On / Off</td></tr><tr><td>Count lines and words</td><td>File &gt; More File Tools &gt; Summary</td></tr><tr><td>Print</td><td>File &gt; Print</td></tr><tr><td>Very large files (over 30 MB, even 10 GB)</td><td>Open them as usual; they appear in a read-only view you can search</td></tr><tr><td>Files with very long lines</td><td>Open and edit them as usual; long lines are split on screen only</td></tr></table>
+<h2 id="version-history">Version history</h2>
+<p>Every save keeps the version it replaces: the last 3 by default, up to 10.</p>
+<ul><li>Open it with <b>File &gt; Version History</b> or Ctrl+Shift+H.</li><li>Compare an earlier version with your text, then restore it if you want.</li><li>One Undo takes a restore back.</li></ul>
+<h2 id="smart-search">Smart Search</h2>
+<p>Smart Search finds notes by meaning, not only by exact words. It runs on your computer.</p>
+<p><img src="manual/search.png" alt="Smart Search results" loading="lazy"></p>
+<table><tr><th>Feature</th><th>How to use it</th></tr><tr><td>Ask in everyday words</td><td>Smart Search button, or Ctrl+Shift+F</td></tr><tr><td>Find lines that say the same thing differently</td><td>Just ask, for example "restart a worker"</td></tr><tr><td>Forgive spelling mistakes</td><td>Nothing to set up</td></tr><tr><td>Ask by date</td><td>For example "notes from last week"</td></tr><tr><td>Match an exact phrase</td><td>Put it in quotes</td></tr><tr><td>Include unsaved tabs</td><td>Nothing to set up</td></tr><tr><td>Search your own folders</td><td>Search &gt; Add Folder to Library</td></tr><tr><td>Refresh the folder index</td><td>Search &gt; Reindex Library</td></tr><tr><td>Act on a result</td><td>Right-click it to open it, see more context, show the file or copy its path</td></tr></table>
+<h2 id="find-replace-and-go-to">Find, replace and go to</h2>
+<table><tr><th>Feature</th><th>How to use it</th></tr><tr><td>Find</td><td>Ctrl+F</td></tr><tr><td>Replace one or all</td><td>Ctrl+H (Cmd+Option+F on a Mac)</td></tr><tr><td>Find next or previous</td><td>F3 and Shift+F3</td></tr><tr><td>List every match</td><td>Search &gt; Find All</td></tr><tr><td>Regular expressions</td><td>Tick the option in the Find window</td></tr><tr><td>Find as you type</td><td>Ctrl+Alt+I</td></tr><tr><td>Find in files across a folder</td><td>Ctrl+Alt+F</td></tr><tr><td>Go to a line</td><td>Ctrl+G</td></tr><tr><td>List the functions in a file</td><td>F4</td></tr></table>
+<h2 id="bookmarks">Bookmarks</h2>
+<table><tr><th>Feature</th><th>How to use it</th></tr><tr><td>Mark or unmark a line</td><td>Ctrl+F2</td></tr><tr><td>Next or previous bookmark</td><td>F2 and Shift+F2</td></tr><tr><td>Clear or invert bookmarks</td><td>Search &gt; Bookmarks</td></tr><tr><td>Copy, cut or delete bookmarked lines</td><td>Search &gt; Bookmarks</td></tr><tr><td>Paste over bookmarked lines</td><td>Search &gt; Bookmarks</td></tr><tr><td>Copy bookmarked lines to a new tab</td><td>Search &gt; Bookmarks</td></tr><tr><td>Keep only bookmarked lines</td><td>Search &gt; Bookmarks &gt; Delete Other Lines</td></tr></table>
+<h2 id="smart-tools">Smart Tools</h2>
+<p>These pick and group your own lines. They never write new text or change your file.</p>
+<p><img src="manual/smart-tools.png" alt="Key Points picking lines from a file" loading="lazy"></p>
+<table><tr><th>Tool</th><th>What it does</th></tr><tr><td>Ask This File</td><td>Shows the lines that best answer your question</td></tr><tr><td>Key Points</td><td>Pulls out the lines that best sum up the file</td></tr><tr><td>Group by Topic</td><td>Puts lines about the same thing together</td></tr><tr><td>Find Similar Lines</td><td>Spots repeated and near-repeated lines</td></tr><tr><td>Suggest a File Name</td><td>Offers a name based on what you wrote</td></tr></table>
+<p>Find them under <b>Search &gt; Smart Tools</b>.</p>
+<h2 id="compare-and-merge">Compare and merge</h2>
+<p><img src="manual/compare.png" alt="Comparing two texts" loading="lazy"></p>
+<table><tr><th>Feature</th><th>How to use it</th></tr><tr><td>Compare two texts you paste or open</td><td>Compare button, or Search &gt; Compare Texts</td></tr><tr><td>Compare two files</td><td>Search &gt; Compare Files</td></tr><tr><td>Highlight changed lines and characters</td><td>Automatic</td></tr><tr><td>Scroll both sides together</td><td>Automatic</td></tr><tr><td>Copy one line across</td><td>The arrow beside the line</td></tr><tr><td>Copy a whole change across</td><td>In the compare window</td></tr><tr><td>Ignore spaces, capital letters or text you describe</td><td>In the compare window</td></tr><tr><td>Line up lines yourself</td><td>In the compare window</td></tr><tr><td>Compare Word, Excel, PowerPoint, OpenDocument and PDF text</td><td>Search &gt; Compare Files (PDF reading is basic)</td></tr><tr><td>Compare tables, raw bytes, pictures, MP3 tags and program versions</td><td>Search &gt; Compare Files</td></tr><tr><td>Compare folders, ZIP or TAR files, then copy or sync</td><td>Search &gt; Compare Folders or Archives</td></tr><tr><td>Merge three versions of a file</td><td>Search &gt; 3-Way Merge</td></tr><tr><td>Merge three folders</td><td>Search &gt; 3-Way Folder Merge</td></tr><tr><td>Save a report as a web page, table or patch</td><td>In the compare window</td></tr><tr><td>Keep a comparison you run often</td><td>Search &gt; Saved Compares</td></tr></table>
+<h2 id="editing">Editing</h2>
+<table><tr><th>Feature</th><th>How to use it</th></tr><tr><td>Undo and redo</td><td>Ctrl+Z and Ctrl+Y</td></tr><tr><td>Cut, copy, paste, delete, select all</td><td>Edit menu</td></tr><tr><td>Copy a line with one click</td><td>View &gt; Copy Icon on Line Hover</td></tr><tr><td>Begin and end a selection</td><td>Edit &gt; Begin/End Select</td></tr><tr><td>Duplicate a line</td><td>Ctrl+D</td></tr><tr><td>Delete a line</td><td>Ctrl+Shift+K</td></tr><tr><td>Comment or uncomment</td><td>Ctrl+/</td></tr><tr><td>Complete a word</td><td>Ctrl+Space</td></tr><tr><td>Close brackets and quotes for you</td><td>Edit &gt; Auto-Close Brackets and Quotes</td></tr><tr><td>Insert the date and time</td><td>F5</td></tr><tr><td>Spell check</td><td>Edit menu</td></tr><tr><td>Drag files or text</td><td>Onto the window</td></tr></table>
+<h3 id="multiple-cursors-and-columns">Multiple cursors and columns</h3>
+<table><tr><th>Feature</th><th>How to use it</th></tr><tr><td>Type in several places at once</td><td>Ctrl+click</td></tr><tr><td>Add the next match</td><td>Ctrl+Alt+D</td></tr><tr><td>Select a block down several lines</td><td>Alt+drag, or Alt+Shift+arrows</td></tr><tr><td>Begin and end a column selection</td><td>Alt+Shift+B</td></tr><tr><td>Fill a column with text or numbers</td><td>Alt+C</td></tr></table>
+<h3 id="lines">Lines</h3>
+<table><tr><th>Feature</th><th>Where</th></tr><tr><td>Move a line up or down (Alt+Up, Alt+Down)</td><td>Edit &gt; Line Operations</td></tr><tr><td>Join lines (Ctrl+J)</td><td>Edit &gt; Line Operations</td></tr><tr><td>Sort A to Z or Z to A</td><td>Edit &gt; Line Operations</td></tr><tr><td>Sort by number</td><td>Edit &gt; More Line Tools</td></tr><tr><td>Reverse or shuffle lines</td><td>Edit &gt; More Line Tools</td></tr><tr><td>Remove duplicate lines</td><td>Edit &gt; Line Operations</td></tr><tr><td>Remove empty lines</td><td>Edit &gt; Line Operations</td></tr><tr><td>Trim spaces at the end</td><td>Edit &gt; Line Operations</td></tr><tr><td>Trim spaces at the start</td><td>Edit &gt; More Line Tools</td></tr><tr><td>Turn tabs into spaces, or leading spaces into tabs</td><td>Edit &gt; More Line Tools</td></tr><tr><td>Indent and unindent</td><td>Tab and Shift+Tab</td></tr></table>
+<h3 id="convert">Convert</h3>
+<table><tr><th>Feature</th><th>Where</th></tr><tr><td>UPPERCASE, lowercase, Title Case, Proper Case</td><td>Edit &gt; Convert Case</td></tr><tr><td>Sentence case, inverted and random case</td><td>Edit &gt; Convert Case</td></tr><tr><td>Base64 encode and decode</td><td>Edit &gt; Convert Selection</td></tr><tr><td>Web address (URL) encode and decode</td><td>Edit &gt; Convert Selection</td></tr><tr><td>Text to hex and back</td><td>Edit &gt; Convert Selection</td></tr><tr><td>Tidy JSON or XML</td><td>Ctrl+Shift+B</td></tr><tr><td>MD5, SHA-1 and SHA-256 checksums</td><td>Edit &gt; Checksum</td></tr></table>
+<h2 id="encodings-and-line-endings">Encodings and line endings</h2>
+<table><tr><th>Feature</th><th>Where</th></tr><tr><td>Save as UTF-8, with or without BOM</td><td>Encoding menu</td></tr><tr><td>Save as UTF-16</td><td>Encoding menu</td></tr><tr><td>Save as ANSI (Windows-1252)</td><td>Encoding menu</td></tr><tr><td>Reopen a file in another encoding</td><td>Encoding &gt; Read File As</td></tr><tr><td>Switch between Windows, Unix and Mac line endings</td><td>Edit &gt; EOL Conversion</td></tr></table>
+<h2 id="markdown">Markdown</h2>
+<p>See the code, the finished page, or both side by side, from the buttons above a Markdown tab or the View menu.</p>
+<p><img src="manual/markdown.png" alt="Markdown side by side" loading="lazy"></p>
+<h2 id="code">Code</h2>
+<ul><li>Colouring for more than 70 languages: choose from the <b>Language</b> menu.</li><li>Define your own language there too.</li><li>Fold and unfold blocks: Alt+F for one, Alt+0 for all, Alt+Shift+0 to unfold all, or by level from the View menu.</li><li>Matching brackets are highlighted.</li></ul>
+<h2 id="view">View</h2>
+<table><tr><th>Feature</th><th>How to use it</th></tr><tr><td>Light, dark or match the system</td><td>View &gt; Appearance</td></tr><tr><td>Word wrap</td><td>Button at the top, or View &gt; Word Wrap</td></tr><tr><td>Zoom in, out and reset</td><td>Ctrl and +, -, 0</td></tr><tr><td>Line numbers and current-line highlight</td><td>View menu</td></tr><tr><td>Turn code colouring off</td><td>View &gt; Syntax Highlighting</td></tr><tr><td>Show spaces, tabs and line endings</td><td>View &gt; Show Symbol</td></tr><tr><td>Split side by side or top and bottom</td><td>View menu</td></tr><tr><td>Move or clone a tab to the other view</td><td>View &gt; Move/Clone Current Document</td></tr><tr><td>Open a tab in a new window</td><td>View &gt; Move/Clone Current Document</td></tr><tr><td>Scroll two views together</td><td>View &gt; Synchronize Vertical or Horizontal Scrolling</td></tr><tr><td>Jump to the other view</td><td>F8</td></tr><tr><td>Hide lines and show them again</td><td>Alt+H</td></tr><tr><td>Right-to-left text</td><td>View &gt; Text Direction</td></tr><tr><td>Full screen</td><td>F11</td></tr><tr><td>Always on top</td><td>View menu</td></tr><tr><td>Post-It: shrink to a sticky note</td><td>F12</td></tr><tr><td>Distraction-free mode</td><td>View menu</td></tr><tr><td>View the file in a web browser</td><td>View &gt; View Current File in</td></tr></table>
+<h2 id="panels">Panels</h2>
+<p>All from the <b>View</b> menu: document map, document list, project panel, folder as workspace, function list, clipboard history, character panel, hex view and the bottom results panel.</p>
+<h2 id="macros">Macros</h2>
+<table><tr><th>Feature</th><th>How to use it</th></tr><tr><td>Start and stop recording</td><td>Ctrl+Shift+R</td></tr><tr><td>Play it back</td><td>Ctrl+Shift+P</td></tr><tr><td>Run it several times</td><td>Macro &gt; Run Several Times</td></tr><tr><td>Run it to the end of the file</td><td>Macro &gt; Run to End of File</td></tr><tr><td>Save a macro to use later</td><td>Macro &gt; Save Recorded Macro</td></tr></table>
+<h2 id="run-menu">Run menu</h2>
+<table><tr><th>Feature</th><th>How to use it</th></tr><tr><td>Run a program on the current file</td><td>Ctrl+F5</td></tr><tr><td>Save commands you use often, or delete them</td><td>Run menu</td></tr><tr><td>Look up the selection in PHP help or Wikipedia</td><td>Alt+F1 and Alt+F3</td></tr><tr><td>Open the selected file path</td><td>Alt+F6</td></tr></table>
+<h2 id="plugins">Plugins</h2>
+<p>Plugins are small Python files that add your own commands. Notepad++ plugins do not work here. See <a href="plugins.html">how plugins work</a>.</p>
+<ul><li><b>Plugins &gt; Add Plugin</b> adds one.</li><li><b>Plugins &gt; Add Example Plugins</b> installs samples to learn from.</li><li><b>Plugins &gt; Open Plugins Folder</b> and <b>Reload Plugins</b> manage them.</li></ul>
+<h2 id="settings">Settings</h2>
+<table><tr><th>Feature</th><th>Where</th></tr><tr><td>Tab size of 2, 4 or 8 spaces</td><td>Settings &gt; Tab Size</td></tr><tr><td>Colours and fonts</td><td>Settings &gt; Style Configurator</td></tr><tr><td>Keyboard shortcuts</td><td>Settings &gt; Shortcut Mapper</td></tr><tr><td>List of shortcuts</td><td>Help &gt; Keyboard Shortcuts</td></tr></table>
+<h2 id="privacy-and-safety">Privacy and safety</h2>
+<ul><li>No account and no tracking.</li><li>Search and Smart Tools work without the internet.</li><li>Things that look like passwords or keys are underlined.</li><li><b>View &gt; Hide Secrets on Screen</b> covers them while you share your screen.</li></ul>
+<h2 id="getting-help">Getting help</h2>
+<p>Report a problem or suggest a feature on <a href="https://github.com/vikaskonaparthi/intpad/issues">GitHub</a>.</p>
+</main>
+</body>
+</html>
