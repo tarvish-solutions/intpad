@@ -8,7 +8,7 @@ ColumnFeatures is mixed into the main application class.
 import sys
 import tkinter as tk
 import tkinter.font as tkfont
-from intpad_ui import messagebox
+from intpad_ui import messagebox, place_dialog
 
 from intpad_ui import PillButton
 from intpad_widgets import Check, entry
@@ -303,6 +303,7 @@ class ColumnFeatures:
                        padx=18, pady=6).pack(side=tk.RIGHT, padx=(8, 0))
         win.bind("<Return>", apply)
         win.bind("<Escape>", lambda e: win.destroy())
+        place_dialog(win, self.root)
         first.focus_set()
         self.column_dialog = (win, mode, value, start, step, zeros, apply)
 

@@ -24,6 +24,7 @@ import re
 import shutil
 import subprocess
 import sys
+import bisect
 import threading
 from collections import Counter
 from pathlib import Path
@@ -49,6 +50,7 @@ import intpad_scroll
 from intpad_run import RunFeatures
 from intpad_viewmenu import ViewMenuFeatures
 from intpad_editmenu import EditMenuFeatures
+from intpad_import import ImportFeatures
 from intpad_session import SessionFeatures
 from intpad_tabs import TabFeatures
 from intpad_marks import MarkFeatures
@@ -66,7 +68,7 @@ import tkinter.font as tkfont
 from tkinter import filedialog, ttk
 
 APP_NAME = "IntPad++"
-APP_VERSION = "1.0.13"
+APP_VERSION = "1.0.14"
 APP_TAGLINE = "IntPad++ - notes that understand what you mean"
 DEV_NAME = "Vikas"
 
@@ -1500,10 +1502,22 @@ class EditorPane(tk.Frame):
         regex = syntax_regex(self.language)
         if not regex:
             return
+        # asking Tk for "1.0 + N chars" counts from the top every time, which
+        # took seconds on a few thousand lines
+        starts = [0]
+        starts.extend(m.end() for m in re.finditer("\n", content))
+
+        def at(offset):
+            line = bisect.bisect_right(starts, offset)
+            return f"{line}.{offset - starts[line - 1]}"
+        found = {}
         for m in regex.finditer(content):
             group = m.lastgroup
             if group:
-                self.text.tag_add(group, self.idx(m.start()), self.idx(m.end()))
+                found.setdefault(group, []).extend((at(m.start()),
+                                                    at(m.end())))
+        for group, spans in found.items():
+            self.text.tag_add(group, *spans)
 
     # ---- appearance ----
     def set_font(self, size):
@@ -1672,7 +1686,7 @@ class _DockShim:
         self.app.seg.select(0 if frame is self.app.smart_tab else 1)
 
 
-class IntPadApp(EditMenuFeatures, ViewMenuFeatures, RunFeatures, InsightFeatures, MenuFeatures, LanguageFeatures, CustomFeatures, PanelFeatures, MultiFeatures,
+class IntPadApp(ImportFeatures, EditMenuFeatures, ViewMenuFeatures, RunFeatures, InsightFeatures, MenuFeatures, LanguageFeatures, CustomFeatures, PanelFeatures, MultiFeatures,
                 SpellFeatures, SessionFeatures, TabFeatures, MarkFeatures, ViewFeatures,
                 NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
                 PluginFeatures, CompareFeatures,
@@ -2230,27 +2244,42 @@ class IntPadApp(EditMenuFeatures, ViewMenuFeatures, RunFeatures, InsightFeatures
 
     def refresh_tabs(self):
         c = self.colors()
-        for child in self.tab_inner.winfo_children():
-            child.destroy()
         current = self.active.doc if self.active else None
         self.docs.sort(key=lambda p: not self.is_pinned(p))     # pinned first
+        # a tab button that still looks right is kept: rebuilding a hundred of
+        # them on every switch made the app stall
+        order = []
         for pane in self.docs:
             title = pane.title()
             if pane.dirty and title.endswith(" *"):
                 title = title[:-2]
             if self.is_pinned(pane):
                 title = "\u25c6 " + title
-            pill = TabPill(self.tab_inner, title, pane.dirty,
-                           pane is current, c, (self.ui_font, 10),
-                           lambda p=pane: self.select_tab(p),
-                           lambda p=pane: self.close_pane(p),
-                           on_menu=lambda e, p=pane: self.tab_menu(p, e),
-                           on_drag=lambda x, p=pane: self.drop_tab(p, x))
-            if getattr(pane, "tab_color", None):
-                pill.color = pane.tab_color
-                pill.draw()
-            pill.pack(side=tk.LEFT, padx=(6, 0), pady=(5, 5))
-            pane._tab = pill
+            color = getattr(pane, "tab_color", None)
+            look = (title, pane.dirty, pane is current, color,
+                    tuple(sorted(c.items())), self.ui_font)
+            pill = getattr(pane, "_tab", None)
+            if (pill is None or not pill.winfo_exists()
+                    or pane._tab_look != look):
+                pill = TabPill(self.tab_inner, title, pane.dirty,
+                               pane is current, c, (self.ui_font, 10),
+                               lambda p=pane: self.select_tab(p),
+                               lambda p=pane: self.close_pane(p),
+                               on_menu=lambda e, p=pane: self.tab_menu(p, e),
+                               on_drag=lambda x, p=pane: self.drop_tab(p, x))
+                if color:
+                    pill.color = color
+                    pill.draw()
+                pane._tab, pane._tab_look = pill, look
+            order.append(pill)
+        for child in self.tab_inner.winfo_children():
+            if child not in order:
+                child.destroy()
+        if self.tab_inner.pack_slaves() != order:
+            for child in self.tab_inner.pack_slaves():
+                child.pack_forget()
+            for pill in order:
+                pill.pack(side=tk.LEFT, padx=(6, 0), pady=(5, 5))
         self.tab_inner.update_idletasks()
         self._on_tab_inner_configure()
         self.style_split()
@@ -2471,6 +2500,8 @@ class IntPadApp(EditMenuFeatures, ViewMenuFeatures, RunFeatures, InsightFeatures
                               command=self.open_file)
         self.recent_menu = tk.Menu(file_menu, tearoff=0)
         file_menu.add_cascade(label="Open Recent", menu=self.recent_menu)
+        file_menu.add_command(label="Import Tabs from Other Editors...",
+                              command=self.import_dialog)
         file_menu.add_separator()
         file_menu.add_command(label="Save", accelerator=acc("S"),
                               command=self.save_active)
@@ -2989,7 +3020,8 @@ class IntPadApp(EditMenuFeatures, ViewMenuFeatures, RunFeatures, InsightFeatures
                 pass
 
     # ---------------- document management ----------------
-    def new_tab(self, path=None, text=None, eol="LF", activate=True):
+    def new_tab(self, path=None, text=None, eol="LF", activate=True,
+                title=None):
         if path is not None:
             return self.open_path(path, activate=activate)
         # one more than the highest "new N" still open
@@ -2998,7 +3030,7 @@ class IntPadApp(EditMenuFeatures, ViewMenuFeatures, RunFeatures, InsightFeatures
              for m in [re.match(r"new (\d+)$", d.untitled_name)] if m),
             default=0)
         pane = EditorPane(self, path=None, text=text or "", eol=eol,
-                          untitled_name=f"new {self.untitled_seq}")
+                          untitled_name=title or f"new {self.untitled_seq}")
         self.docs.append(pane)
         self.place_panes()
         if activate:
@@ -3013,6 +3045,8 @@ class IntPadApp(EditMenuFeatures, ViewMenuFeatures, RunFeatures, InsightFeatures
         try:
             if pane in self.docs:
                 self.main_pane = pane
+                if not pane.place_info().get("relwidth"):
+                    self.place_panes()
                 pane.lift()
             if self.split_view:
                 self.split_box.lift()
@@ -3401,7 +3435,12 @@ class IntPadApp(EditMenuFeatures, ViewMenuFeatures, RunFeatures, InsightFeatures
                 title = (Path(pane.path).name if pane.path
                          else pane.untitled_name)
                 documents[key] = (title, text)
-            self.index.sync_open(documents)
+            # a lot of text is searchable by its words at once; its meaning
+            # follows in the background so the window never stops
+            later = sum(len(t) for _n, t in documents.values()) > 200_000
+            changed = self.index.sync_open(documents, vectors=not later)
+            if later and changed:       # not again for the same text
+                self._embed_later()
         except Exception as exc:
             self.status(f"Could not search the open tabs: {exc}")
         return shadowed
@@ -3459,6 +3498,31 @@ class IntPadApp(EditMenuFeatures, ViewMenuFeatures, RunFeatures, InsightFeatures
                 self.vpaned.forget(self.bottom)
             except Exception:
                 pass
+
+    def _embed_later(self):
+        running = getattr(self, "_embedding", None)
+        if running is not None and running.is_alive():
+            return
+        asked, failed = self.smart_var.get(), []
+
+        def work():
+            try:
+                self.index.embed_open()
+            except Exception as exc:        # word search still works
+                failed.append(exc)
+
+        def wait():
+            if thread.is_alive():
+                self.root.after(300, wait)
+            elif failed:
+                self.status(f"Meaning search of open tabs failed: {failed[0]}")
+            elif self._embed_new and self.smart_var.get() == asked:
+                self._embed_new = False
+                self.run_smart_search()     # now ranked by meaning too
+        self._embed_new = True
+        thread = self._embedding = threading.Thread(target=work, daemon=True)
+        thread.start()
+        self.root.after(300, wait)
 
     def run_smart_search(self):
         query = self.smart_var.get().strip()

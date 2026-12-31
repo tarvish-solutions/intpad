@@ -468,7 +468,16 @@ class SmartIndex:
         finally:
             conn.close()
 
-    def sync_open(self, documents):
+    def embed_open(self):
+        """Add the meaning vectors sync_open was told to leave for later."""
+        conn = self._conn()
+        try:
+            self._add_vectors(conn, None, None, 0, 0)
+            conn.commit()
+        finally:
+            conn.close()
+
+    def sync_open(self, documents, vectors=True):
         """Keep the text of open tabs searchable: {"tab:1": (title, text)}."""
         conn = self._conn()
         try:
@@ -497,7 +506,8 @@ class SmartIndex:
                 changed = True
             conn.commit()
             if changed:
-                self._add_vectors(conn, None, None, 0, 0)
+                if vectors:
+                    self._add_vectors(conn, None, None, 0, 0)
                 self._finish_stats(conn)
                 conn.commit()
         finally:
@@ -505,6 +515,7 @@ class SmartIndex:
         if changed:
             self._surf.clear()
             self._load_stats()
+        return changed
 
     def _index_text(self, conn, fid, text):
         surf, rows = {}, []
@@ -541,7 +552,7 @@ class SmartIndex:
             ).fetchall()
             if not batch:
                 return
-            conn.executemany("INSERT INTO vectors VALUES(?,?)", [
+            conn.executemany("INSERT OR REPLACE INTO vectors VALUES(?,?)", [
                 (cid, model.pack(f"{title}\n{text}"))
                 for cid, text, title in batch])
             conn.commit()

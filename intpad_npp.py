@@ -11,7 +11,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog
 
-from intpad_ui import PillButton, messagebox
+from intpad_ui import PillButton, messagebox, place_dialog
 from intpad_widgets import Check, entry
 
 ENCODINGS = (("UTF-8", "utf-8"), ("UTF-8 with BOM", "utf-8-sig"),
@@ -131,8 +131,8 @@ class NppFeatures:
         c = self.colors()
         win = tk.Toplevel(self.root, bg=c["panel"], padx=16, pady=14)
         win.title(f"{title} - IntPad++")
-        win.geometry(size)
         win.transient(self.root)
+        place_dialog(win, self.root, tuple(int(n) for n in size.split("x")))
         win.bind("<Escape>", lambda e: win.destroy())
         return win, c
 

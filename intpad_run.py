@@ -15,7 +15,7 @@ import webbrowser
 from pathlib import Path
 from tkinter import simpledialog
 
-from intpad_ui import PillButton, RoundedField, messagebox
+from intpad_ui import PillButton, RoundedField, messagebox, place_dialog
 
 VARIABLES = ("FULL_CURRENT_PATH", "CURRENT_DIRECTORY", "FILE_NAME",
              "CURRENT_WORD")
@@ -184,6 +184,7 @@ class RunFeatures:
             PillButton(row, text, command, font, c, kind, "panel",
                        padx=16, pady=7).pack(side=tk.RIGHT, padx=(8, 0))
         win.bind("<Escape>", lambda e: win.destroy())
+        place_dialog(win, self.root)
         field.entry.focus_set()
         return win
 

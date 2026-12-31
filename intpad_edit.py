@@ -316,7 +316,9 @@ class EditFeatures:
     def watch_disk(self):
         """Offer to reload when another program changes the open file."""
         pane = self.active
+        # the question waits until the window is back on screen
         if (pane is not None and pane.path
+                and self.root.state() not in ("iconic", "withdrawn")
                 and not getattr(pane, "large", False)
                 and not getattr(pane, "monitoring", False)):
             now = self.disk_stamp(pane.path)

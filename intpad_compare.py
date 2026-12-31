@@ -4,7 +4,9 @@ Paste or open a text on each side, then press Compare: matching lines sit on
 the same row, differences are coloured and the changed characters inside a
 line stand out. Both sides stay editable; the colours follow your typing. CompareFeatures is mixed into the main application class.
 """
+import bisect
 import difflib
+from collections import Counter
 import os
 import re
 import sys
@@ -55,6 +57,92 @@ def changed_spans(a, b):
     return left, right
 
 
+SMALL = 1_000_000           # line pairs difflib can weigh without a pause
+
+
+def line_opcodes(a, b):
+    """Like SequenceMatcher.get_opcodes, but quick on long files.
+
+    difflib takes time with the square of the length when lines repeat, as in
+    logs. Long stretches are first pinned down by lines that appear exactly
+    once on each side; a stretch with none is compared line by line.
+    """
+    pairs = []                      # (i, j) of lines that match
+
+    def match(i1, i2, j1, j2):
+        while i1 < i2 and j1 < j2 and a[i1] == b[j1]:
+            pairs.append((i1, j1))
+            i1, j1 = i1 + 1, j1 + 1
+        while i1 < i2 and j1 < j2 and a[i2 - 1] == b[j2 - 1]:
+            i2, j2 = i2 - 1, j2 - 1
+            pairs.append((i2, j2))
+        if i1 == i2 or j1 == j2:
+            return
+        if (i2 - i1) * (j2 - j1) <= SMALL:
+            found = difflib.SequenceMatcher(None, a[i1:i2], b[j1:j2],
+                                            autojunk=False)
+            for i, j, size in found.get_matching_blocks():
+                pairs.extend((i1 + i + k, j1 + j + k) for k in range(size))
+            return
+        anchors = unique_anchors(i1, i2, j1, j2)
+        if not anchors:
+            if i2 - i1 == j2 - j1:
+                pairs.extend((i, j) for i, j in zip(range(i1, i2),
+                                                    range(j1, j2))
+                             if a[i] == b[j])
+            else:
+                found = difflib.SequenceMatcher(None, a[i1:i2], b[j1:j2])
+                for i, j, size in found.get_matching_blocks():
+                    pairs.extend((i1 + i + k, j1 + j + k) for k in range(size))
+            return
+        for i, j in anchors:
+            match(i1, i, j1, j)
+            pairs.append((i, j))
+            i1, j1 = i + 1, j + 1
+        match(i1, i2, j1, j2)
+
+    def unique_anchors(i1, i2, j1, j2):
+        left, right = Counter(a[i1:i2]), Counter(b[j1:j2])
+        where = {b[j]: j for j in range(j1, j2) if right[b[j]] == 1}
+        found = [(i, where[a[i]]) for i in range(i1, i2)
+                 if left[a[i]] == 1 and a[i] in where]
+        # the longest run that is in order on both sides
+        ends, tails, back = [], [], []
+        for n, (_, j) in enumerate(found):
+            at = bisect.bisect_left(tails, j)
+            back.append(ends[at - 1] if at else None)
+            if at == len(tails):
+                tails.append(j)
+                ends.append(n)
+            else:
+                tails[at], ends[at] = j, n
+        chain, n = [], ends[-1] if ends else None
+        while n is not None:
+            chain.append(found[n])
+            n = back[n]
+        return chain[::-1]
+
+    match(0, len(a), 0, len(b))
+    pairs.sort()
+    codes, i, j, k = [], 0, 0, 0
+    pairs.append((len(a), len(b)))
+    while k < len(pairs):
+        x, y = pairs[k]
+        if i < x or j < y:
+            tag = ("replace" if i < x and j < y
+                   else "delete" if i < x else "insert")
+            codes.append((tag, i, x, j, y))
+        size = 0
+        while (k < len(pairs) - 1 and pairs[k] == (x + size, y + size)):
+            size, k = size + 1, k + 1
+        if size:
+            codes.append(("equal", x, x + size, y, y + size))
+            i, j = x + size, y + size
+        else:
+            break
+    return codes
+
+
 def columns(line):
     """How many character cells a line takes on screen (tabs, wide letters)."""
     line = line.expandtabs(8)
@@ -99,10 +187,9 @@ def align(left, right, ignore_space=False, ignore_case=False, ignore=None):
         return line.casefold() if ignore_case else line
 
     a, b = split_lines(left), split_lines(right)
-    matcher = difflib.SequenceMatcher(None, [key(s) for s in a],
-                                      [key(s) for s in b], autojunk=False)
     rows = []
-    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+    for tag, i1, i2, j1, j2 in line_opcodes([key(s) for s in a],
+                                            [key(s) for s in b]):
         for k in range(max(i2 - i1, j2 - j1)):
             i = i1 + k if i1 + k < i2 else None
             j = j1 + k if j1 + k < j2 else None
@@ -561,14 +648,14 @@ class CompareWindow:
         return "break"
 
     # -- filling the two sides --------------------------------------------------
-    def set_side(self, side, text, name=None):
+    def set_side(self, side, text, name=None, compare=True):
         self.edit()
         widget = self.texts[side]
         widget.delete("1.0", tk.END)
         widget.insert("1.0", text)
         self.names[side].set(name or ("Left" if side == 0 else "Right"))
         self.paths[side], self.anchors, self._mark = None, [], None
-        if all(t.get("1.0", "end-1c") for t in self.texts):
+        if compare and all(t.get("1.0", "end-1c") for t in self.texts):
             self.compare()
 
     def paste(self, side):
@@ -976,7 +1063,7 @@ class CompareFeatures:
         window = self.show_compare(prefill=False)
         window.clear()
         for side, (text, name) in enumerate(sides):
-            window.set_side(side, text, name)
+            window.set_side(side, text, name, compare=False)
         window.paths = list(paths)
         window.compare()
         return window

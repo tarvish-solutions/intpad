@@ -152,7 +152,12 @@ class MarkdownView(tk.Frame):
         self.bar.pack(side=tk.RIGHT, fill=tk.Y)
         self.text.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         self.text.configure(yscrollcommand=self.bar.set)
-        self.links = 0
+        self.links, self.urls = 0, {}
+        self.text.tag_bind("link_area", "<Button-1>", self._open_link)
+        self.text.tag_bind("link_area", "<Enter>", self._over_link)
+        self.text.tag_bind("link_area", "<Motion>", self._over_link)
+        self.text.tag_bind("link_area", "<Leave>",
+                           lambda e: self.text.configure(cursor="arrow"))
 
     def style(self):
         app, c, t = self.app, self.app.colors(), self.text
@@ -187,6 +192,23 @@ class MarkdownView(tk.Frame):
                             lmargin2=indent + 18)
         t.tag_raise("sel")
 
+    def _url_at(self, event):
+        for name in self.text.tag_names(f"@{event.x},{event.y}"):
+            if name in self.urls:
+                return self.urls[name]
+        return None
+
+    def _open_link(self, event):
+        url = self._url_at(event)
+        if url:
+            webbrowser.open(url)
+
+    def _over_link(self, event):
+        url = self._url_at(event)
+        if url:
+            self.text.configure(cursor=HAND)
+            self.app.status(url)
+
     def _write(self, text, *tags):
         for piece, styles, url in inline(text):
             styles = list(styles)
@@ -196,16 +218,8 @@ class MarkdownView(tk.Frame):
             if url and re.match(r"^(https?://|mailto:)", url):
                 name = f"url{self.links}"
                 self.links += 1
-                styles.append(name)
-                self.text.tag_bind(name, "<Button-1>",
-                                   lambda e, u=url: webbrowser.open(u))
-                self.text.tag_bind(
-                    name, "<Enter>",
-                    lambda e, u=url: (self.text.configure(cursor=HAND),
-                                      self.app.status(u)))
-                self.text.tag_bind(
-                    name, "<Leave>",
-                    lambda e: self.text.configure(cursor="arrow"))
+                styles += [name, "link_area"]
+                self.urls[name] = url
             self.text.insert("end", piece, tags + tuple(styles))
 
     def render(self, source):
@@ -217,7 +231,7 @@ class MarkdownView(tk.Frame):
         for name in t.tag_names():
             if name.startswith("url"):
                 t.tag_delete(name)
-        self.links, previous = 0, None
+        self.links, self.urls, previous = 0, {}, None
         for kind, data in blocks(source):
             if previous and not (kind == previous and kind in ("item", "quote")):
                 t.insert("end", "\n")

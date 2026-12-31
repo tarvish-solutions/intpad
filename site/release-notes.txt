@@ -1,3 +1,8 @@
+## 1.0.14
+- Fixed: the app could seem frozen with a question hidden behind its window.
+- Much faster compare, code colouring, many tabs and search in big notes.
+- Bring over your open tabs and notes from Notepad, Notepad++ or Nextpad++.
+
 ## 1.0.13
 - Right-click a tab to pin it, colour it or close many, with a chance to save first.
 - New Run menu, plus many more Edit and View tools.

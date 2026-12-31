@@ -307,6 +307,59 @@ class PillButton(tk.Canvas):
                          anchor=self._anchor)
 
 
+def work_area(window):
+    """The usable part of the screen a window is on, or None if unknown.
+
+    Screens to the left of or above the main one have negative positions, so
+    a position must never simply be kept above zero.
+    """
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    class Info(ctypes.Structure):
+        _fields_ = [("size", wintypes.DWORD), ("monitor", wintypes.RECT),
+                    ("work", wintypes.RECT), ("flags", wintypes.DWORD)]
+    user = ctypes.WinDLL("user32")
+    user.GetParent.restype = user.MonitorFromWindow.restype = wintypes.HANDLE
+    user.GetParent.argtypes = [wintypes.HWND]
+    user.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+    user.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+    hwnd = user.GetParent(window.winfo_id()) or window.winfo_id()
+    info = Info(size=ctypes.sizeof(Info))
+    if not user.GetMonitorInfoW(user.MonitorFromWindow(hwnd, 2),
+                                ctypes.byref(info)):
+        return None
+    r = info.work
+    return r.left, r.top, r.right, r.bottom
+
+
+def place_dialog(win, parent=None, size=None):
+    """Put a dialog in the middle of its window, in front, where it is seen."""
+    parent = (parent or win.master).winfo_toplevel()
+    if parent.state() in ("iconic", "withdrawn") and parent is win._root():
+        parent.deiconify()          # a question must not wait out of sight
+    parent.lift()
+    win.update_idletasks()
+    width, height = size or (win.winfo_reqwidth(), win.winfo_reqheight())
+    if parent.winfo_viewable():
+        x = parent.winfo_rootx() + (parent.winfo_width() - width) // 2
+        y = parent.winfo_rooty() + (parent.winfo_height() - height) // 3
+    else:
+        x = (win.winfo_screenwidth() - width) // 2
+        y = (win.winfo_screenheight() - height) // 3
+    area = work_area(parent)
+    if area:
+        x = max(area[0], min(x, area[2] - width - 18))
+        y = max(area[1], min(y, area[3] - height - 42))
+    spot = f"{width}x{height}+{x}+{y}" if size else f"+{x}+{y}"
+    win.geometry(spot)
+    win.lift()
+    win.focus_force()
+    return spot
+
+
 class messagebox:
     """Message boxes drawn with the app's own buttons.
 
@@ -315,18 +368,30 @@ class messagebox:
     """
 
     app = None
+    open_box = None             # the question now waiting for an answer
 
     @classmethod
     def _ask(cls, name, title, message, buttons, cancel, parent):
         app = cls.app
+        waiting = cls.open_box
+        if waiting is not None and waiting.winfo_exists():
+            waiting.lift()      # answer that one first
+            waiting.focus_force()
+            waiting.bell()
+            return cancel
         if app is None or not app.root.winfo_exists():
             return getattr(_native_box, name)(title, message, parent=parent)
         c, ui = app.colors(), app.ui_font
         parent = (parent or app.root).winfo_toplevel()
+        if parent.state() == "iconic":
+            # opened while minimized, the box was covered when the window came
+            # back, and the window ignored every click
+            parent.deiconify()
+            parent.update()
         win = tk.Toplevel(parent, bg=c["panel"], padx=24, pady=20)
         win.title(title)
         win.resizable(False, False)
-        if parent.winfo_viewable():
+        if parent.state() != "withdrawn":
             win.transient(parent)
         tk.Label(win, text=title, bg=c["panel"], fg=c["text"], anchor="w",
                  font=(ui, 14, "bold")).pack(fill=tk.X)
@@ -350,20 +415,32 @@ class messagebox:
         win.protocol("WM_DELETE_WINDOW", lambda: choose(cancel))
         win.update_idletasks()
         width = max(win.winfo_reqwidth(), int(360 * ui_scale(win)))
-        height = win.winfo_reqheight()
-        if parent.winfo_viewable():
-            x = parent.winfo_rootx() + (parent.winfo_width() - width) // 2
-            y = parent.winfo_rooty() + (parent.winfo_height() - height) // 3
-        else:
-            x = (win.winfo_screenwidth() - width) // 2
-            y = (win.winfo_screenheight() - height) // 3
-        win.geometry(f"{width}x{height}+{max(0, x)}+{max(0, y)}")
-        win.focus_force()
+        spot = place_dialog(win, parent, (width, win.winfo_reqheight()))
+        # stays above the app. Windows may move a box when this is set, so
+        # it is put back afterwards
+        win.attributes("-topmost", True)
+        win.update_idletasks()
+        win.geometry(spot)
+        cls.open_box = win      # a click or a return to the app brings it up
+
+        def forward(event=None):
+            if win.winfo_exists():
+                win.lift()
+                win.focus_force()
+        win.bind("<ButtonPress>", lambda e: forward()
+                 if e.widget.winfo_toplevel() is win
+                 and not (0 <= e.x_root - win.winfo_rootx() < win.winfo_width()
+                          and 0 <= e.y_root - win.winfo_rooty()
+                          < win.winfo_height()) else None, add="+")
+        returned = parent.bind("<FocusIn>", forward, add="+")
         try:
             win.grab_set()
         except tk.TclError:
             pass                    # another window holds the grab
         win.wait_window()
+        cls.open_box = None
+        if parent.winfo_exists() and returned:
+            parent.unbind("<FocusIn>", returned)
         return answer[0]
 
     @classmethod
@@ -405,9 +482,9 @@ class HistoryDialog:
         self.top = tk.Toplevel(app.root)
         self.top.title(f"Version history  -  {pane.title()}")
         self.top.configure(bg=c["bg"])
-        self.top.geometry("980x600")
         self.top.minsize(760, 440)
         self.top.transient(app.root)
+        place_dialog(self.top, app.root, (980, 600))
         ui = app.ui_font
 
         head = tk.Frame(self.top, bg=c["bg"])
@@ -713,8 +790,8 @@ class FillDialog:
         self.top = tk.Toplevel(app.root)
         self.top.title("Fill placeholders")
         self.top.configure(bg=c["bg"])
-        self.top.geometry("760x560")
         self.top.transient(app.root)
+        place_dialog(self.top, app.root, (760, 560))
         tk.Label(self.top, text="Fill placeholders", bg=c["bg"], fg=c["text"],
                  font=(ui, 17, "bold")).pack(anchor="w", padx=22, pady=(18, 2))
         tk.Label(self.top, bg=c["bg"], fg=c["muted"], font=(ui, 10),

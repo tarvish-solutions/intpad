@@ -76,12 +76,23 @@ class SplitFeatures:
         md = self.markdown_pane()
         top = self.md_bar_height if md is not None else 0
         half = md is not None and self.markdown_mode() == "split"
+        # Only the tab on show follows the window's size. The others keep a
+        # fixed one underneath: with a hundred tabs, resizing all of them on
+        # every step made the app stall.
+        width = max(1, self.editor_host.winfo_width())
+        height = max(1, self.editor_host.winfo_height() - top)
         for pane in self.docs:
-            pane.place_forget()
-            pane.place(x=0, y=top,
-                       relwidth=0.5 if half else ratio if side else 1,
-                       relheight=1 if side or not self.split_mode else ratio,
-                       height=-top)
+            if pane is self.main_pane:
+                pane.place_forget()
+                pane.place(x=0, y=top,
+                           relwidth=0.5 if half else ratio if side else 1,
+                           relheight=1 if side or not self.split_mode
+                           else ratio, height=-top)
+                continue
+            info = pane.place_info()
+            if not info or info.get("relwidth"):
+                pane.place_forget()
+                pane.place(x=0, y=top, width=width, height=height)
         if self.active is not None and self.main_pane is not None:
             self.main_pane.lift()
         if not self.split_mode:

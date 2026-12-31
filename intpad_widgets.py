@@ -6,7 +6,7 @@ app's colours (macOS most of all), so these are drawn on canvases.
 import tkinter as tk
 from tkinter import font as tkfont
 
-from intpad_ui import HAND, PillButton, button_look, surface
+from intpad_ui import HAND, PillButton, button_look, surface, place_dialog
 
 
 class Check(tk.Canvas):
@@ -107,7 +107,7 @@ def ask_text(app, title, prompt, initial="", parent=None):
                    padx=20, pady=6).pack(side=tk.RIGHT, padx=(8, 0))
     win.bind("<Return>", accept)
     win.bind("<Escape>", lambda e: win.destroy())
-    win.geometry(f"+{parent.winfo_rootx() + 160}+{parent.winfo_rooty() + 140}")
+    place_dialog(win, parent)
     field.focus_set()
     field.select_range(0, tk.END)
     try:
