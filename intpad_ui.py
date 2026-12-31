@@ -980,6 +980,9 @@ class SlimScrollbar(tk.Canvas):
         self.redraw()
 
 
+UNSAVED_DOT = "#5f7fff"       # marks a tab with unsaved text
+
+
 class TabPill(tk.Canvas):
     """Rounded document tab (TextEdit-style): title, dirty dot, close on hover."""
 
@@ -1070,8 +1073,8 @@ class TabPill(tk.Canvas):
             shown = shown.rstrip() + "\u2026"
         left = 14
         if self.dirty:
-            round_rect(self, 12, h / 2 - 3, 18, h / 2 + 3, 3, c["accent"],
-                       c["accent"], fill)
+            round_rect(self, 12, h / 2 - 3, 18, h / 2 + 3, 3, UNSAVED_DOT,
+                       UNSAVED_DOT, fill)
             left = 24
         self.create_text(left, (h - 1) // 2 - text_lift(self, self._f),
                          text=shown, anchor="w", fill=fg,

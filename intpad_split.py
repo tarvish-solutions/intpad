@@ -6,6 +6,8 @@ position. It can show the current tab again or any other open tab.
 SplitFeatures is mixed into the main application class.
 """
 import tkinter as tk
+
+import intpad_longline
 from intpad_ui import PillButton
 
 
@@ -46,7 +48,11 @@ def make_view_class(EditorPane):
             return self.source
 
         def create_text(self, **options):
-            return PeerText(self.text_frame, self.source.text, **options)
+            view = PeerText(self.text_frame, self.source.text, **options)
+            if getattr(self.source.text, "soft", False):
+                intpad_longline.install(view)
+                view.configure(wrap=tk.CHAR)
+            return view
 
         def load(self, _text):
             pass                        # the text is already there
@@ -88,6 +94,9 @@ class SplitFeatures:
                            relwidth=0.5 if half else ratio if side else 1,
                            relheight=1 if side or not self.split_mode
                            else ratio, height=-top)
+                continue
+            if getattr(getattr(pane, "text", None), "soft", False):
+                pane.place_forget()     # too costly to keep laid out, hidden
                 continue
             info = pane.place_info()
             if not info or info.get("relwidth"):

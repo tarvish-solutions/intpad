@@ -1,3 +1,8 @@
+## 1.0.15
+- Files with very long lines now scroll and edit without the long waits.
+- Huge files stay quick when you switch between tabs.
+- Unsaved tabs now show a blue dot.
+
 ## 1.0.14
 - Fixed: the app could seem frozen with a question hidden behind its window.
 - Much faster compare, code colouring, many tabs and search in big notes.

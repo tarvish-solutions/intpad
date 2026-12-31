@@ -51,6 +51,7 @@ from intpad_run import RunFeatures
 from intpad_viewmenu import ViewMenuFeatures
 from intpad_editmenu import EditMenuFeatures
 from intpad_import import ImportFeatures
+import intpad_longline
 from intpad_session import SessionFeatures
 from intpad_tabs import TabFeatures
 from intpad_marks import MarkFeatures
@@ -68,7 +69,7 @@ import tkinter.font as tkfont
 from tkinter import filedialog, ttk
 
 APP_NAME = "IntPad++"
-APP_VERSION = "1.0.14"
+APP_VERSION = "1.0.15"
 APP_TAGLINE = "IntPad++ - notes that understand what you mean"
 DEV_NAME = "Vikas"
 
@@ -888,6 +889,9 @@ class EditorPane(tk.Frame):
         return tk.Text(self.text_frame, **options)
 
     def load(self, text):
+        if intpad_longline.wanted(text):
+            intpad_longline.install(self.text)
+            self.text.configure(wrap=tk.CHAR)
         self.text.insert("1.0", text)
         self.text.edit_reset()
         self.text.edit_modified(False)
@@ -900,7 +904,11 @@ class EditorPane(tk.Frame):
     # ---- wrapping / long-line helpers ----
     def apply_wrap(self):
         wrap = self.app.wrap_enabled
-        self.text.configure(wrap=tk.WORD if wrap else tk.NONE)
+        if getattr(self.text, "soft", False):
+            wrap = True                 # its pieces only read right wrapped
+            self.text.configure(wrap=tk.CHAR)
+        else:
+            self.text.configure(wrap=tk.WORD if wrap else tk.NONE)
         self.hscroll.set_enabled(not wrap)
         if wrap:
             self.text.xview_moveto(0)
@@ -1089,7 +1097,7 @@ class EditorPane(tk.Frame):
         self._banner_job = self.after(timeout, self.hide_banner)
 
     def _check_long_line(self):
-        if self.app.wrap_enabled:
+        if self.app.wrap_enabled or getattr(self.text, "soft", False):
             return
         line = int(self.text.index("insert").split(".")[0])
         n = len(self.line_text(line))
@@ -1348,7 +1356,10 @@ class EditorPane(tk.Frame):
             total = int(self.text.index("end-1c").split(".")[0])
         except Exception:
             total = 1
-        digits = max(2, len(str(total)))
+        breaks = (intpad_longline.break_lines(self.text)
+                  if getattr(self.text, "soft", False) else [])
+        continued = {b + 1 for b in breaks}
+        digits = max(2, len(str(total - len(breaks))))
         width = max(48, digits * 9 + 30)
         if int(self.gutter.cget("width")) != width:
             self.gutter.configure(width=width)
@@ -1371,8 +1382,11 @@ class EditorPane(tk.Frame):
                                              fill=c["selection"], width=0)
                 round_rect(self.gutter, 4, y + 6, 12, y + 14, 4, c["accent"],
                            c["accent"], c["selection"])
-            self.gutter.create_text(width - 16, y, anchor="ne", text=str(n),
-                                    fill=c["gutter_fg"], font=font)
+            if n not in continued:
+                self.gutter.create_text(
+                    width - 16, y, anchor="ne",
+                    text=str(n - bisect.bisect_left(breaks, n)),
+                    fill=c["gutter_fg"], font=font)
             mark = self._fold_mark(n, hidden)
             if mark:
                 self.gutter.create_text(width - 7, y, anchor="n", text=mark,
@@ -1497,7 +1511,7 @@ class EditorPane(tk.Frame):
         if not self.app.syntax_enabled:
             return
         content = self.get_text()
-        if len(content) > 300_000:
+        if len(content) > 300_000 or getattr(self.text, "soft", False):
             return
         regex = syntax_regex(self.language)
         if not regex:
@@ -3151,6 +3165,8 @@ class IntPadApp(ImportFeatures, EditMenuFeatures, ViewMenuFeatures, RunFeatures,
             pane.go_line(int(line))
             return
         try:
+            if getattr(pane.text, "soft", False):
+                line = intpad_longline.widget_line(pane.text, int(line))
             pane.unfold_at(f"{int(line)}.0")
             index = f"{int(line)}.0"
             pane.text.mark_set("insert", index)
@@ -4310,16 +4326,24 @@ class IntPadApp(ImportFeatures, EditMenuFeatures, ViewMenuFeatures, RunFeatures,
             self.lang_status_var.set("Large file")
             self.enc_var.set("UTF-8")
             return
-        index = pane.text.index("insert")
-        line, col = index.split(".")
+        soft = getattr(pane.text, "soft", False)
+        if soft:
+            line, col = intpad_longline.real_position(pane.text)
+        else:
+            line, col = pane.text.index("insert").split(".")
         self.lncol_var.set(f"Ln {line}, Col {int(col) + 1}")
         sel = pane.text.tag_ranges("sel")
         sel_len = len(pane.text.get(sel[0], sel[1])) if sel else 0
         self.sel_var.set(f"Sel {sel_len}")
         counted = pane.text.count("1.0", "end-1c", "chars")
-        self.len_var.set(f"Len {counted[0] if counted else 0}")
-        self.lines_var.set(
-            f"Lines {pane.text.index('end-1c').split('.')[0]}")
+        length = counted[0] if counted else 0
+        if soft:                        # without the on-screen breaks
+            length = len(pane.get_text())
+        self.len_var.set(f"Len {length}")
+        total = int(pane.text.index("end-1c").split(".")[0])
+        if getattr(pane.text, "soft", False):
+            total -= len(intpad_longline.break_lines(pane.text))
+        self.lines_var.set(f"Lines {total}")
         self.eol_var.set(pane.eol)
         self.lang_status_var.set(pane.language)
         self.enc_var.set(encoding_name(getattr(pane.doc, "encoding", "utf-8")))
@@ -4328,6 +4352,8 @@ class IntPadApp(ImportFeatures, EditMenuFeatures, ViewMenuFeatures, RunFeatures,
         if self.active is None:
             return
         total = int(self.active.text.index("end-1c").split(".")[0])
+        if getattr(self.active.text, "soft", False):
+            total -= len(intpad_longline.break_lines(self.active.text))
         if self.markdown_mode() == "preview":
             self.set_markdown_mode("code")
         line = ask_number(self, "Go to Line", f"Line number (1 - {total}):",
