@@ -114,8 +114,8 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:70px 0 46px}
 </div>
 <script>
 // Files come from the latest GitHub release, so GitHub counts each download.
-// Real GitHub counts, shown once they reach SHOW_FROM.
-var SHOW_FROM=50,REPO="vikaskonaparthi/intpad",LATEST="https://github.com/"+REPO+"/releases/latest";
+// Real GitHub counts, shown only from 1,000 on, rounded down: "1K+".
+var SHOW_FROM=1000,REPO="vikaskonaparthi/intpad",LATEST="https://github.com/"+REPO+"/releases/latest";
 var FILES={
   mac:{label:"macOS",sub:"macOS 12 or later · Apple silicon",ext:".dmg"},
   win:{label:"Windows",sub:"Windows 10 or 11 · 64-bit",ext:".exe"},
@@ -130,7 +130,7 @@ var ICONS={
 function detect(){var p=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"",u=navigator.userAgent;
   if(/Win/i.test(p+u))return"win";if(/Mac/i.test(p)&&!/iPhone|iPad/i.test(u))return"mac";if(/Linux|X11/i.test(p+u)&&!/Android/i.test(u))return"linux";return"";}
 var me=detect(),box=document.getElementById("cards"),main=document.getElementById("main"),note=document.getElementById("mainNote");
-function times(n){return n.toLocaleString("en")+" download"+(n===1?"":"s");}
+function times(n){return Math.floor(n/1000)+"K+ downloads";}
 // releases: what the GitHub API returned, or null if it could not be reached
 function show(releases){
   var total=0,counts={mac:0,win:0,linux:0},from={};
@@ -156,7 +156,7 @@ function show(releases){
     if(k===me&&href){main.href=href;main.textContent="Download for "+f.label;}
     if(k===me&&from[k]){var v=document.getElementById("ver");v.textContent="Version "+from[k].version;v.hidden=false;document.getElementById("footVer").textContent=" "+from[k].version;}
   });
-  if(total>=SHOW_FROM)note.textContent="Free for Mac, Windows and Linux · "+times(total)+" so far";
+  if(total>=SHOW_FROM)note.textContent="Free for Mac, Windows and Linux · "+times(total);
 }
 // Each command has a copy button; the tick shows that it worked.
 var TICK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7"/></svg>';
