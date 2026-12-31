@@ -1,3 +1,8 @@
+## 1.0.12
+- Unsaved tabs come back, huge files open, and you can drag files straight in.
+- Compare folders, documents and tables, and try the new Smart Tools.
+- Cleaner look, smoother scrolling and many fixes.
+
 ## 1.0.11
 - Smarter search: finds notes that match your meaning, even when the words differ.
 - New button design and tools: Find in Files, Function List, encodings and more.

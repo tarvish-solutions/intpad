@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IntPad++ – plugins</title>
+<link rel="icon" href="icon.png?v=2">
+<meta name="description" content="What IntPad++ plugins are, how to add them and how to write your own.">
+<style>
+:root{--bg:#fbfbfd;--card:#fff;--text:#1d1d1f;--muted:#6e6e73;--line:#e5e5ea;--accent:#5b5bd6;--accent-t:#fff;--soft:#efeffc}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--text:#f5f5f7;--muted:#98989d;--line:#2c2c2e;--accent:#6e6ee8;--soft:#1d1d3b}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Ubuntu,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:980px;margin:0 auto;padding:0 24px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:22px 0;font-weight:600}
+nav a{color:var(--muted);text-decoration:none;font-weight:500;font-size:15px}
+.hero{text-align:center;padding:56px 0 36px}
+.logo{display:block;width:96px;height:96px;margin:0 auto 22px}
+h1{font-size:clamp(40px,7vw,64px);line-height:1.05;letter-spacing:-.03em;margin:0 0 14px}
+.sub{color:var(--muted);font-size:clamp(18px,2.4vw,22px);max-width:640px;margin:0 auto 30px}
+.btn{display:inline-block;background:var(--accent);color:var(--accent-t);text-decoration:none;font-weight:600;padding:14px 28px;border-radius:980px;font-size:17px;transition:transform .15s,opacity .15s}
+.btn:hover{transform:translateY(-1px);opacity:.92}
+.btn.off{background:var(--line);color:var(--muted);pointer-events:none}
+.small{color:var(--muted);font-size:14px;margin-top:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;margin:34px 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px;display:flex;flex-direction:column;gap:6px;text-align:center}
+.card.me{border-color:var(--accent);box-shadow:0 0 0 3px var(--soft)}
+.card h3{margin:0;font-size:22px}.card p{margin:0;color:var(--muted);font-size:15px}
+.card .btn{margin-top:14px;text-align:center;padding:12px 18px;font-size:16px}
+.card p.count{text-align:center;font-size:13px;margin-top:6px}
+.badge{align-self:center;font-size:12px;font-weight:600;background:var(--soft);color:var(--accent);padding:3px 10px;border-radius:980px}
+h2{font-size:34px;letter-spacing:-.02em;margin:70px 0 22px;text-align:center}
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.feat div{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px}
+.feat b{display:block;font-size:19px;margin-bottom:6px}.feat span{color:var(--muted);font-size:15px}
+details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 20px;margin:10px 0}
+summary{cursor:pointer;font-weight:600}
+code{font:14px ui-monospace,Menlo,Consolas,monospace;background:var(--soft);padding:2px 6px;border-radius:6px}
+pre{background:var(--soft);padding:12px 14px;border-radius:12px;overflow:auto;font-size:13.5px}
+.news{max-width:640px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 24px}
+.news ul{margin:8px 0 0;padding-left:20px;color:var(--muted);font-size:15px}
+.card h3{display:flex;align-items:center;justify-content:center;gap:10px}.os{width:26px;height:26px;fill:currentColor;flex:none}
+.glimpse{margin:56px 0 0;text-align:center}.glimpse img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.10)}
+.cmd{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--soft);padding:8px 8px 8px 14px;border-radius:12px;margin:10px 0}
+.cmd code{background:none;padding:0;overflow:auto;white-space:nowrap}
+.copy{flex:none;display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--muted);cursor:pointer}
+.copy:hover{color:var(--text)}.copy svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.all{columns:3 260px;column-gap:18px}.all div{break-inside:avoid;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 24px;margin:0 0 18px}
+.all h3{margin:0 0 8px;font-size:18px}.all ul{margin:0;padding-left:18px;color:var(--muted);font-size:15px}.all li{margin:4px 0}
+@media (max-width:560px){nav{flex-direction:column;gap:8px}}
+.quote{max-width:640px;margin:70px auto 0;text-align:center;font-size:clamp(22px,3vw,28px);line-height:1.35;letter-spacing:-.01em}
+.quote+footer{padding-top:34px}
+footer{text-align:center;color:var(--muted);font-size:14px;padding:70px 0 46px}
+.lead{text-align:center;padding:36px 0 8px}.lead h1{font-size:clamp(34px,6vw,52px)}
+.toc{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}.toc a{border:1px solid var(--line);background:var(--card);border-radius:980px;padding:8px 16px;color:var(--text);text-decoration:none;font-size:15px}
+.group{scroll-margin-top:20px}.group h2{margin:56px 0 6px}.group>p{text-align:center;color:var(--muted);margin:0 auto 22px;max-width:640px}
+.feat h3{margin:0 0 6px;font-size:18px}.feat p{margin:0;color:var(--muted);font-size:15px}.feat small{display:block;margin-top:10px;font-size:13px;color:var(--accent);font-weight:600}
+.doc{max-width:720px;margin:0 auto}.doc h2{margin:52px 0 14px;font-size:28px;text-align:left}.doc li{margin:8px 0}
+.doc pre{position:relative;background:var(--soft);padding:16px 90px 16px 18px;border-radius:14px}.doc pre code{display:block;overflow:auto;background:none;padding:0;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace}
+.doc table{width:100%;border-collapse:collapse;font-size:15px;table-layout:fixed}.doc td{border-top:1px solid var(--line);padding:10px 8px 10px 0;vertical-align:top;overflow-wrap:anywhere}.doc td:first-child{width:46%}
+.copy{position:absolute;top:8px;right:8px;width:auto;height:auto;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--muted);padding:5px 10px;font:600 12px sans-serif;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav><a href="./" style="color:var(--text);font-size:17px;font-weight:600">IntPad++</a><span><a href="./" style="margin-right:18px">Home</a><a href="features.html" style="margin-right:18px">All features</a><a href="./#download">Download</a></span></nav>
+  <header class="lead">
+    <h1>Plugins</h1>
+    <p class="sub">A plugin is a small add-on that gives IntPad++ a new command. Each one is a single Python file.</p>
+  </header>
+  <div class="doc">
+    <h2>Try the ready-made ones</h2>
+    <ol>
+      <li>Open the <b>Plugins</b> menu.</li>
+      <li>Choose <b>Add Example Plugins</b>.</li>
+      <li>Open the menu again. You now have <b>Format JSON</b>, <b>Word Count</b>, <b>Base64 Encode</b> and <b>Base64 Decode</b>.</li>
+    </ol>
+    <p>A command works on the text you selected. With nothing selected, it works on the whole file.</p>
+
+    <h2>Add a plugin someone gave you</h2>
+    <ol>
+      <li>Choose <b>Plugins &gt; Add Plugin</b> and pick the <code>.py</code> file.</li>
+      <li>Read the warning, then confirm.</li>
+      <li>Its command appears in the Plugins menu.</li>
+    </ol>
+    <p><b>Only add plugins you trust.</b> A plugin is a program: it can do anything you can do on your computer.</p>
+
+    <h2>Write your own</h2>
+    <ol>
+      <li>Choose <b>Plugins &gt; Open Plugins Folder</b>.</li>
+      <li>Create a file there called <code>shout.py</code> and paste this into it.</li>
+      <li>Choose <b>Plugins &gt; Reload Plugins</b>.</li>
+      <li>Select some text, then choose <b>Plugins &gt; Shout</b>. The text turns into capital letters.</li>
+    </ol>
+    <pre><button type="button" class="copy">Copy</button><code>def register(api):
+    def shout():
+        api.replace_text(api.get_text().upper())
+
+    api.add_command("Shout", shout)</code></pre>
+    <p>Another one, which types today’s date as a heading:</p>
+    <pre><button type="button" class="copy">Copy</button><code>import datetime
+
+
+def register(api):
+    def stamp():
+        today = datetime.date.today().strftime("%d %B %Y")
+        api.insert("--- " + today + " ---\n")
+
+    api.add_command("Insert Date Heading", stamp)</code></pre>
+
+    <h2>What a plugin can do</h2>
+    <table><tr><td><code>api.add_command(label, func)</code></td><td>Adds your command to the Plugins menu.</td></tr><tr><td><code>api.get_text()</code></td><td>Gives you the selected text, or the whole file if nothing is selected.</td></tr><tr><td><code>api.replace_text(value)</code></td><td>Puts new text in its place. One Undo brings the old text back.</td></tr><tr><td><code>api.insert(value)</code></td><td>Types text where the cursor is.</td></tr><tr><td><code>api.new_tab(value)</code></td><td>Opens a new tab with your text.</td></tr><tr><td><code>api.message(value)</code></td><td>Shows a message box.</td></tr><tr><td><code>api.status(value)</code></td><td>Writes a short note in the bar at the bottom.</td></tr><tr><td><code>api.path()</code></td><td>The current file’s location, or None if it isn’t saved yet.</td></tr><tr><td><code>api.on_save(func)</code></td><td>Runs your function, with the file’s location, after each save.</td></tr></table>
+
+    <h2>If something goes wrong</h2>
+    <ul>
+      <li>A plugin with a mistake doesn’t stop the app. The Plugins menu shows that it failed, and why.</li>
+      <li>After changing a file, choose <b>Reload Plugins</b>.</li>
+      <li>To remove a plugin, delete its file from the plugins folder and reload.</li>
+      <li>The installed app includes only part of Python. <code>json</code>, <code>re</code>, <code>csv</code>, <code>base64</code>, <code>hashlib</code>, <code>textwrap</code>, <code>difflib</code>, <code>html</code>, <code>uuid</code> and <code>datetime</code> are safe to use.</li>
+      <li>Plugins made for Notepad++ don’t work here.</li>
+    </ul>
+  </div>
+  <footer><a href="https://www.linkedin.com/in/vikaskonaparthi/" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">Crafted by Vikas</a><br>IntPad++</footer>
+</div>
+<script>
+Array.prototype.forEach.call(document.querySelectorAll(".copy"),function(b){
+  var code=b.parentNode.querySelector("code");
+  function done(){b.textContent="Copied";setTimeout(function(){b.textContent="Copy";},1600);}
+  function select(){var r=document.createRange();r.selectNodeContents(code);var s=getSelection();s.removeAllRanges();s.addRange(r);if(document.execCommand("copy"))done();}
+  b.addEventListener("click",function(){if(navigator.clipboard)navigator.clipboard.writeText(code.textContent).then(done,select);else select();});
+});
+</script>
+</body>
+</html>
