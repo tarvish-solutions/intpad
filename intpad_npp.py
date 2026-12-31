@@ -11,7 +11,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog
 
-from intpad_ui import PillButton, messagebox, place_dialog, replace_text
+from intpad_ui import PillButton, key_names, messagebox, place_dialog, replace_text
 from intpad_widgets import Check, entry
 
 ENCODINGS = (("UTF-8", "utf-8"), ("UTF-8 with BOM", "utf-8-sig"),
@@ -500,7 +500,7 @@ class NppFeatures:
 
         search_menu.add_separator()
         search_menu.add_command(label="Find in Files...",
-                                accelerator="Ctrl+Alt+F",
+                                accelerator=key_names("Ctrl+Alt+F"),
                                 command=self.find_in_files)
         search_menu.add_command(label="Function List...", accelerator="F4",
                                 command=self.function_list)

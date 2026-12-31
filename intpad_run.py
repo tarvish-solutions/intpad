@@ -15,7 +15,7 @@ import webbrowser
 from pathlib import Path
 from tkinter import simpledialog
 
-from intpad_ui import PillButton, RoundedField, messagebox, place_dialog
+from intpad_ui import key_names, PillButton, RoundedField, messagebox, place_dialog
 
 VARIABLES = ("FULL_CURRENT_PATH", "CURRENT_DIRECTORY", "FILE_NAME",
              "CURRENT_WORD")
@@ -54,7 +54,7 @@ class RunFeatures:
             menu.delete(0, tk.END)
             for child in list(menu.winfo_children()):
                 child.destroy()
-            menu.add_command(label="Run...", accelerator="Ctrl+F5",
+            menu.add_command(label="Run...", accelerator=key_names("Ctrl+F5"),
                              command=self.run_dialog)
             saved = self.config.get("run_commands", [])
             if saved:

@@ -8,7 +8,7 @@ import sys
 import time
 import tkinter as tk
 from pathlib import Path
-from intpad_ui import messagebox, replace_text
+from intpad_ui import key_names, messagebox, replace_text
 
 PAIRS = {"(": ")", "[": "]", "{": "}"}
 CLOSERS = {v: k for k, v in PAIRS.items()}
@@ -209,7 +209,7 @@ class EditFeatures:
             return
         marks = self._bookmark_lines(pane.text)
         if not marks:
-            self.status("No bookmarks. Ctrl+F2 adds one.")
+            self.status(key_names("No bookmarks. Ctrl+F2 adds one."))
             return
         here = int(pane.text.index("insert").split(".")[0])
         if step > 0:
@@ -394,7 +394,8 @@ class EditFeatures:
             if label is None:
                 menu.add_separator()
             else:
-                menu.add_command(label=label, accelerator=key, command=cmd)
+                menu.add_command(label=label, command=cmd,
+                                 accelerator=key_names(key))
         return menu
 
     def bookmark_menu(self, parent):
@@ -404,7 +405,8 @@ class EditFeatures:
                 ("Next Bookmark", "F2", self.next_bookmark),
                 ("Previous Bookmark", "Shift+F2", self.previous_bookmark),
                 ("Clear All Bookmarks", "", self.clear_bookmarks)):
-            menu.add_command(label=label, accelerator=key, command=cmd)
+            menu.add_command(label=label, command=cmd,
+                                 accelerator=key_names(key))
         menu.add_separator()
         for label, cmd in self.bookmarked_menu_items():
             menu.add_command(label=label, command=cmd)

@@ -34,7 +34,7 @@ from intpad_npp import NppFeatures, detect_encoding, encoding_name
 from intpad_ui import (messagebox, surface, button_look,
                        PillButton, HistoryDialog, SegControl, RoundedField, round_rect,
                       FillDialog, SlimScrollbar, TabPill, HAND, WelcomeWindow,
-                      replace_text)
+                      replace_text, key_names)
 from intpad_versions import VersionStore
 from intpad_edit import EditFeatures
 from intpad_macro import MacroFeatures
@@ -70,7 +70,7 @@ import tkinter.font as tkfont
 from tkinter import filedialog, ttk
 
 APP_NAME = "IntPad++"
-APP_VERSION = "1.0.17"
+APP_VERSION = "1.0.18"
 APP_TAGLINE = "IntPad++ - notes that understand what you mean"
 DEV_NAME = "Vikas"
 
@@ -178,7 +178,7 @@ def ensure_welcome_note(cfg: dict) -> None:
         folder.mkdir(parents=True, exist_ok=True)
         note = folder / WELCOME_FILE
         if not note.exists():
-            note.write_text(WELCOME_TEXT, encoding="utf-8")
+            note.write_text(key_names(WELCOME_TEXT), encoding="utf-8")
         cfg["seeded"] = True
         if str(folder) not in cfg.get("folders", []):
             cfg.setdefault("folders", []).append(str(folder))
@@ -740,7 +740,7 @@ def syntax_regex(language):
 class Tooltip:
     def __init__(self, widget, text):
         self.widget = widget
-        self.text = text
+        self.text = key_names(text)
         self.tip = None
         widget.bind("<Enter>", self.show, add="+")
         widget.bind("<Leave>", self.hide, add="+")
@@ -2604,7 +2604,7 @@ class IntPadApp(ImportFeatures, EditMenuFeatures, ViewMenuFeatures, RunFeatures,
         column_menu.add_command(label="Select: Alt+Drag or Alt+Shift+Arrows",
                                 state=tk.DISABLED)
         edit_menu.add_cascade(label="Column Editing", menu=column_menu)
-        edit_menu.add_command(label="Complete Word", accelerator="Ctrl+Space",
+        edit_menu.add_command(label="Complete Word", accelerator=key_names("Ctrl+Space"),
                               command=self.complete_word)
         edit_menu.add_command(label="Beautify JSON / XML",
                               accelerator=acc("Shift+B"),
@@ -2725,15 +2725,15 @@ class IntPadApp(ImportFeatures, EditMenuFeatures, ViewMenuFeatures, RunFeatures,
         search_menu.add_cascade(label="Smart Tools",
                                 menu=self.smart_tools_menu(search_menu))
         search_menu.add_command(label="Incremental Search",
-                                accelerator="Ctrl+Alt+I",
+                                accelerator=key_names("Ctrl+Alt+I"),
                                 command=self.incremental_search)
         edit_menu.add_separator()
         cursors = tk.Menu(edit_menu, tearoff=0)
-        cursors.add_command(label="Add Cursor: Ctrl+Click", state=tk.DISABLED)
-        cursors.add_command(label="Add Next Match", accelerator="Ctrl+Alt+D",
+        cursors.add_command(label=key_names("Add Cursor: Ctrl+Click"), state=tk.DISABLED)
+        cursors.add_command(label="Add Next Match", accelerator=key_names("Ctrl+Alt+D"),
                             command=self.add_next_match)
         cursors.add_command(label="Cursor on Every Match",
-                            accelerator="Ctrl+Alt+L",
+                            accelerator=key_names("Ctrl+Alt+L"),
                             command=self.all_matches_cursors)
         edit_menu.add_cascade(label="Multiple Cursors", menu=cursors)
         edit_menu.add_checkbutton(label="Spell Check",
@@ -4373,6 +4373,7 @@ class IntPadApp(ImportFeatures, EditMenuFeatures, ViewMenuFeatures, RunFeatures,
     def show_shortcuts(self):
         messagebox.showinfo(
             "Keyboard Shortcuts",
+            key_names(
             "Ctrl+N        New tab\n"
             "Ctrl+O        Open file\n"
             "Ctrl+S        Save\n"
@@ -4381,7 +4382,7 @@ class IntPadApp(ImportFeatures, EditMenuFeatures, ViewMenuFeatures, RunFeatures,
             "Ctrl+W        Close tab\n"
             "Ctrl+Shift+W  Close all\n"
             "Ctrl+F        Find\n"
-            "Ctrl+H        Replace  (Cmd+Option+F on macOS)\n"
+            "Ctrl+H        Replace\n"
             "F3            Find next\n"
             "Shift+F3      Find previous\n"
             "Ctrl+G        Go to line\n"
@@ -4407,7 +4408,7 @@ class IntPadApp(ImportFeatures, EditMenuFeatures, ViewMenuFeatures, RunFeatures,
             "Ctrl+Shift+Tab Previous tab\n"
             "Ctrl++ / -    Zoom in / out\n"
             "Ctrl+0        Reset zoom\n"
-            "(Use Cmd instead of Ctrl on macOS)",
+            ),
         )
 
     def notes_folder_hint(self):

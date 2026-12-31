@@ -6,7 +6,7 @@ MacroFeatures is mixed into the main application class.
 """
 import sys
 import tkinter as tk
-from intpad_ui import messagebox
+from intpad_ui import key_names, messagebox
 
 from intpad_widgets import ask_number, ask_text
 
@@ -69,14 +69,14 @@ class MacroFeatures:
     def toggle_recording(self):
         if self.recording is None:
             self.recording = []
-            self.status("\u25cf Recording macro. Ctrl+Shift+R stops.")
+            self.status(key_names("\u25cf Recording macro. Ctrl+Shift+R stops."))
             return
         steps, self.recording = self.recording, None
         if steps:
             self.macro = steps
             self.config["macro"] = steps
             self.save_config_now()
-            self.status("Macro recorded. Ctrl+Shift+P plays it.")
+            self.status(key_names("Macro recorded. Ctrl+Shift+P plays it."))
         else:
             self.status("Nothing was recorded")
 
@@ -95,10 +95,10 @@ class MacroFeatures:
     def _play(self, steps, times=1, to_end=False):
         pane = self.active
         if self.recording is not None:
-            self.status("Stop recording first (Ctrl+Shift+R)")
+            self.status(key_names("Stop recording first (Ctrl+Shift+R)"))
             return
         if pane is None or not steps:
-            self.status("No macro yet. Ctrl+Shift+R starts recording.")
+            self.status(key_names("No macro yet. Ctrl+Shift+R starts recording."))
             return
         text = pane.text
         text.focus_force()
@@ -164,9 +164,9 @@ class MacroFeatures:
             menu.delete(0, tk.END)
             menu.add_command(
                 label="Stop Recording" if self.recording is not None
-                else "Start Recording", accelerator="Ctrl+Shift+R",
+                else "Start Recording", accelerator=key_names("Ctrl+Shift+R"),
                 command=self.toggle_recording)
-            menu.add_command(label="Play", accelerator="Ctrl+Shift+P",
+            menu.add_command(label="Play", accelerator=key_names("Ctrl+Shift+P"),
                              command=self.play_macro)
             menu.add_command(label="Run Several Times...",
                              command=self.play_macro_many)

@@ -1,6 +1,7 @@
 """Premium UI pieces for IntPad++: rounded pill buttons and the History dialog."""
 import difflib
 import math
+import re
 import sys
 import time
 import tkinter as tk
@@ -989,6 +990,19 @@ def replace_text(widget, start, end, new):
     widget.insert(start, new)
     widget.edit_separator()
     widget.configure(autoseparators=was)
+
+
+# shortcuts that stay on the Control key on a Mac, as they are bound that way
+_MAC_CONTROL = r"Space|F5|F3|Shift\+F3|Alt\+[IFDL]\b|(?:Shift\+)?Tab"
+
+
+def key_names(text, platform=None):
+    """Shortcuts written as Windows ones, renamed to the keys of a Mac."""
+    if (platform or sys.platform) != "darwin":
+        return text
+    text = text.replace("Ctrl+H", "Cmd+Option+F")       # Cmd+H hides the app
+    text = re.sub(rf"Ctrl\+(?={_MAC_CONTROL})", "Control+", text)
+    return text.replace("Ctrl+", "Cmd+").replace("Alt+", "Option+")
 
 
 UNSAVED_DOT = "#5f7fff"       # marks a tab with unsaved text
