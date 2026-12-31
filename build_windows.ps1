@@ -16,7 +16,7 @@ if (-not $signing) {
 
 if ($Step -ne "Installer") {
     Write-Host "Installing build tools..." -ForegroundColor Cyan
-    python -m pip install --upgrade pyinstaller pillow
+    python -m pip install --upgrade pyinstaller pillow tkinterdnd2
 
     Write-Host "Generating icons..." -ForegroundColor Cyan
     python make_icon.py
@@ -34,6 +34,7 @@ if ($Step -ne "Installer") {
         --add-data "$PSScriptRoot\assets\icon.png;assets" `
         --add-data "$PSScriptRoot\assets\logo.png;assets" `
         --add-data "$PSScriptRoot\assets\meaning.bin;assets" `
+        --collect-all tkinterdnd2 `
         smart_notepad.py
     if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE" }
     if ($signing) {

@@ -292,7 +292,7 @@ class EditFeatures:
 
     def reload_from_disk(self, ask=True):
         pane = self.active
-        if pane is None or not pane.path:
+        if pane is None or not pane.path or getattr(pane, "large", False):
             return
         if ask and pane.dirty and not messagebox.askyesno(
                 "Reload", "Discard your unsaved changes and reload the file?"):
@@ -317,6 +317,7 @@ class EditFeatures:
         """Offer to reload when another program changes the open file."""
         pane = self.active
         if (pane is not None and pane.path
+                and not getattr(pane, "large", False)
                 and not getattr(pane, "monitoring", False)):
             now = self.disk_stamp(pane.path)
             if now and pane.disk_time and now != pane.disk_time:
@@ -370,6 +371,9 @@ class EditFeatures:
             "<Shift-F2>": self.previous_bookmark,
             f"<{m}-Shift-T>": self.reopen_closed_tab,
             "<Control-space>": self.complete_word,
+            "<Control-F3>": self.find_word,
+            "<Control-Shift-F3>": self.find_word_back,
+            "<Alt-f>": self.toggle_fold,
             "<F5>": self.insert_date_time,
             **self.npp_shortcuts(),
         }
@@ -400,4 +404,7 @@ class EditFeatures:
                 ("Previous Bookmark", "Shift+F2", self.previous_bookmark),
                 ("Clear All Bookmarks", "", self.clear_bookmarks)):
             menu.add_command(label=label, accelerator=key, command=cmd)
+        menu.add_separator()
+        for label, cmd in self.bookmarked_menu_items():
+            menu.add_command(label=label, command=cmd)
         return menu

@@ -37,6 +37,20 @@ from intpad_versions import VersionStore
 from intpad_edit import EditFeatures
 from intpad_macro import MacroFeatures
 from intpad_column import ColumnFeatures
+from intpad_cli import run_command_line
+from intpad_langs import LanguageFeatures
+from intpad_custom import CustomFeatures
+from intpad_panels import PanelFeatures
+from intpad_insights import InsightFeatures
+from intpad_menus import MenuFeatures, title_bar
+from intpad_multi import MultiFeatures
+from intpad_spell import SpellFeatures
+import intpad_scroll
+from intpad_session import SessionFeatures
+from intpad_tabs import TabFeatures
+from intpad_marks import MarkFeatures
+from intpad_views import ViewFeatures
+from intpad_large import LARGE_FILE, make_large_class
 from intpad_split import SplitFeatures, make_view_class
 from intpad_plugins import PluginFeatures
 from intpad_compare import CompareFeatures
@@ -241,7 +255,10 @@ def decode_bytes(raw: bytes) -> str:
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError:
-        text = raw.decode("cp1252", errors="replace")
+        try:
+            text = raw.decode("cp1252")
+        except UnicodeDecodeError:  # latin-1 keeps every byte as it was
+            text = raw.decode("latin-1")
     return text[1:] if text.startswith("\ufeff") else text
 
 
@@ -462,28 +479,28 @@ class NlpSearchIndex:
 # --------------------------------------------------------------------------
 THEMES = {
     "light": {
-        "bg": "#f5f5f7", "panel": "#ffffff", "panel_alt": "#f5f5f7",
-        "text": "#1d1d1f", "muted": "#63636b", "border": "#dcdce3",
-        "soft": "#ececf4", "control": "#b9b9c6",
-        "accent": "#5b5bd6", "accent_hover": "#6e6ee8",
-        "accent_text": "#ffffff", "selection": "#dedef8",
+        "bg": "#f9f9f7", "panel": "#ffffff", "panel_alt": "#f9f9f7",
+        "text": "#141413", "muted": "#6b6a65", "border": "#e6e4dd",
+        "soft": "#efeeea", "control": "#bfbdb4",
+        "accent": "#262624", "accent_hover": "#3d3d3a",
+        "accent_text": "#ffffff", "selection": "#e2e0d8", "text_sel": "#cfdffa",
         "highlight": "#fff3b0", "highlight_strong": "#ffd60a",
-        "hitline": "#fff6c2", "curline": "#f6f6fd",
-        "editor_bg": "#ffffff", "editor_fg": "#1d1d1f",
-        "gutter_bg": "#ffffff", "gutter_fg": "#8e8e98",
+        "hitline": "#fff6c2", "curline": "#f7f6f3",
+        "editor_bg": "#ffffff", "editor_fg": "#141413",
+        "gutter_bg": "#ffffff", "gutter_fg": "#9b998f",
         "kw": "#ad3da4", "str": "#d12f1b", "com": "#707f8c",
         "num": "#272ad8", "tag": "#0b4f79",
     },
     "dark": {
-        "bg": "#1c1c1e", "panel": "#242426", "panel_alt": "#1c1c1e",
-        "text": "#f5f5f7", "muted": "#9d9da3", "border": "#38383a",
-        "soft": "#333338", "control": "#5a5a62",
-        "accent": "#6e6ee8", "accent_hover": "#8a8af0",
-        "accent_text": "#ffffff", "selection": "#3b3b6e",
+        "bg": "#262624", "panel": "#30302e", "panel_alt": "#262624",
+        "text": "#f5f4ef", "muted": "#a6a49c", "border": "#3e3e3a",
+        "soft": "#373734", "control": "#5e5d58",
+        "accent": "#ecebe6", "accent_hover": "#ffffff",
+        "accent_text": "#1f1e1d", "selection": "#4a4944", "text_sel": "#3b5377",
         "highlight": "#5c4d12", "highlight_strong": "#7a6510",
-        "hitline": "#4a4014", "curline": "#2a2a2d",
-        "editor_bg": "#1e1e20", "editor_fg": "#e8e8ed",
-        "gutter_bg": "#1e1e20", "gutter_fg": "#58585d",
+        "hitline": "#4a4014", "curline": "#2f2f2d",
+        "editor_bg": "#262624", "editor_fg": "#ecebe6",
+        "gutter_bg": "#262624", "gutter_fg": "#6f6d66",
         "kw": "#fc5fa3", "str": "#fc6a5d", "com": "#6c7986",
         "num": "#d0bf69", "tag": "#5dd8ff",
     },
@@ -671,7 +688,9 @@ _SYNTAX_CACHE = {}
 def detect_language(path):
     if not path:
         return "Plain Text"
-    return EXT_LANG.get(Path(path).suffix.lower(), "Plain Text")
+    p = Path(path)
+    return (EXT_LANG.get(p.name.lower())          # Makefile, Dockerfile
+            or EXT_LANG.get(p.suffix.lower(), "Plain Text"))
 
 
 def syntax_regex(language):
@@ -774,21 +793,23 @@ class EditorPane(tk.Frame):
         self.text = self.create_text(
             wrap=tk.WORD if app.wrap_enabled else tk.NONE, undo=True, maxundo=-1,
             bg=c["editor_bg"], fg=c["editor_fg"],
-            insertbackground=c["editor_fg"], selectbackground=c["selection"],
+            insertbackground=c["editor_fg"], selectbackground=c["text_sel"],
             selectforeground=c["text"], relief=tk.FLAT, bd=0,
+            inactiveselectbackground=c["text_sel"],
             padx=22, pady=16, font=(app.mono_font, app.font_size),
             spacing1=2, spacing3=2, insertwidth=2,
             tabs=(f"{app.tab_size}c",),
         )
         self.text.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         self.vscroll = SlimScrollbar(self.text_frame, "vertical",
-                                     self._scroll_text, c)
+                                     self._scroll_text, c, thick=14)
         self.vscroll.attach(relx=1.0, x=-3, y=6, anchor="ne", relheight=1.0,
-                            height=-12, width=12)
+                            height=-24, width=14)
         self.hscroll = SlimScrollbar(self.text_frame, "horizontal",
-                                     self.text.xview, c)
+                                     self.text.xview, c,
+                                     thick=14)
         self.hscroll.attach(rely=1.0, y=-3, x=6, anchor="sw", relwidth=1.0,
-                            width=-12, height=12)
+                            width=-24, height=14)
         self.text.configure(yscrollcommand=self._sync_scroll,
                             xscrollcommand=self.hscroll.set)
 
@@ -812,6 +833,12 @@ class EditorPane(tk.Frame):
         self.load(text)
 
         self.text.bind("<<Modified>>", self._on_modified)
+        self.gutter.bind("<Button-1>", self._gutter_click)
+        self.text.bind("<KeyPress>", app.auto_pair, add="+")
+        self.text.bind("<Double-Button-1>",
+                       lambda e: self.after_idle(app.highlight_word, self),
+                       add="+")
+        app.accept_drop(self.text, self.gutter)
         self.text.bind("<KeyRelease>", self._on_cursor)
         self.text.bind("<ButtonRelease-1>", self._on_cursor)
         self.text.bind("<FocusIn>", self._on_focus)
@@ -823,7 +850,7 @@ class EditorPane(tk.Frame):
         app.bind_pane_shortcuts(self.text)
         self.text.tag_configure("bookmark")
         self.text.pane = self
-        self.text.bindtags(("IntPadMacro", "IntPadColumn")
+        self.text.bindtags(("IntPadMacro", "IntPadMulti", "IntPadColumn")
                            + self.text.bindtags())
         for seq, handler in (("<Return>", app.on_return), ("<Tab>", app.on_tab),
                              ("<Shift-Tab>", app.on_shift_tab)):
@@ -990,6 +1017,7 @@ class EditorPane(tk.Frame):
 
     # ---- big-line scrolling / selecting ----
     def _press(self, e):
+        self.app.clear_occurrences(self)
         self._chip.place_forget()
         self._dragging = True
         self._mx, self._my = e.x, e.y
@@ -1025,9 +1053,7 @@ class EditorPane(tk.Frame):
             self._drag_job = self.after(16, self._autoscroll)
 
     def _fast_hscroll(self, e):
-        step = 14 if self.text.cget("wrap") == "none" else 4
-        self.text.xview_scroll(int(-e.delta * step), "pixels")
-        return "break"
+        return self.app.glide.wheel(self.text, e, sideways=True)
 
     # ---- banner (non-blocking tips) ----
     def hide_banner(self):
@@ -1175,6 +1201,7 @@ class EditorPane(tk.Frame):
         m.add_command(
             label="Turn Word Wrap " + ("Off" if self.app.wrap_enabled else "On"),
             command=self.app.flip_wrap)
+        self.app.spelling_menu(m, self, idx)
         try:
             m.tk_popup(e.x_root, e.y_root)
         finally:
@@ -1252,6 +1279,7 @@ class EditorPane(tk.Frame):
         first = not self.dirty
         self.dirty = True
         self.text.edit_modified(False)
+        self.app.clear_occurrences(self)
         if first:
             self.app.refresh_tabs()
         self.schedule_gutter()
@@ -1268,9 +1296,35 @@ class EditorPane(tk.Frame):
         self._check_long_line()
 
     def _on_focus(self, _event=None):
-        self.app.set_active(self)
+        # a late event from a tab already left must not switch back to it
+        if self.app.root.focus_lastfor() is self.text:
+            self.app.set_active(self)
 
     # ---- gutter ----
+    def _gutter_click(self, e):
+        line = int(self.text.index(f"@0,{e.y}").split(".")[0])
+        if e.x >= int(self.gutter.cget("width")) - 14:
+            self.app.toggle_fold(self, line)
+        else:
+            self.app.toggle_bookmark_at(self, line)
+
+    def _hidden_lines(self):
+        """{first hidden line: first line after it} for folded blocks."""
+        hidden = {}
+        for tag in self.text.tag_names():
+            if tag.startswith("fold:"):
+                ranges = self.text.tag_ranges(tag)
+                for a, b in zip(ranges[0::2], ranges[1::2]):
+                    first = int(str(a).split(".")[0])
+                    after = int(str(b).split(".")[0])
+                    hidden[first] = max(after, hidden.get(first, 0))
+        return hidden
+
+    def unfold_at(self, index):
+        for tag in self.text.tag_names(index):
+            if tag.startswith("fold:"):
+                self.text.tag_delete(tag)
+
     def schedule_gutter(self):
         if self._gutter_job:
             try:
@@ -1290,26 +1344,46 @@ class EditorPane(tk.Frame):
         except Exception:
             total = 1
         digits = max(2, len(str(total)))
-        width = max(42, digits * 9 + 16)
+        width = max(48, digits * 9 + 30)
         if int(self.gutter.cget("width")) != width:
             self.gutter.configure(width=width)
         font = (self.app.mono_font, 9)
-        index = self.text.index("@0,0")
-        while True:
-            dline = self.text.dlineinfo(index)
+        hidden = self._hidden_lines()
+        first = n = int(self.text.index("@0,0").split(".")[0])
+        while n <= total:
+            if n in hidden:
+                n = max(hidden[n], n + 1)
+                continue
+            dline = self.text.dlineinfo(f"{n}.0")
             if dline is None:
+                if n == first:          # its start is scrolled out of view
+                    n += 1
+                    continue
                 break
             y = dline[1]
-            num = index.split(".")[0]
-            self.gutter.create_text(width - 10, y, anchor="ne", text=num,
-                                    fill=c["gutter_fg"], font=font)
-            if "bookmark" in self.text.tag_names(f"{num}.0"):
+            if "bookmark" in self.text.tag_names(f"{n}.0"):
+                self.gutter.create_rectangle(0, y - 2, width, y + dline[3],
+                                             fill=c["selection"], width=0)
                 round_rect(self.gutter, 4, y + 6, 12, y + 14, 4, c["accent"],
-                           c["accent"], c["gutter_bg"])
-            nxt = self.text.index(f"{index}+1line")
-            if nxt == index:
-                break
-            index = nxt
+                           c["accent"], c["selection"])
+            self.gutter.create_text(width - 16, y, anchor="ne", text=str(n),
+                                    fill=c["gutter_fg"], font=font)
+            mark = self._fold_mark(n, hidden)
+            if mark:
+                self.gutter.create_text(width - 7, y, anchor="n", text=mark,
+                                        fill=c["gutter_fg"], font=font)
+            n += 1
+
+    def _fold_mark(self, n, hidden):
+        if n + 1 in hidden and f"fold:{n}" in self.text.tag_names():
+            return "\u25b8"
+        line = self.text.get(f"{n}.0", f"{n}.0+200c").split("\n")[0]
+        below = self.text.get(f"{n + 1}.0", f"{n + 1}.0+200c").split("\n")[0]
+        if line.strip() and below.strip() and (
+                len(below) - len(below.lstrip())
+                > len(line) - len(line.lstrip())):
+            return "\u25be"
+        return ""
 
     def _sync_scroll(self, first, last):
         self.vscroll.set(first, last)
@@ -1380,6 +1454,7 @@ class EditorPane(tk.Frame):
 
         self.text.tag_raise("hitline")
         self.text.tag_raise("term")
+        self.text.tag_raise("sel")          # selecting over a hit still shows
         target = first_hit if first_hit is not None else start
         self.text.mark_set("insert", self.idx(target))
         self.text.see(self.idx(target))
@@ -1389,6 +1464,7 @@ class EditorPane(tk.Frame):
 
     def select_range(self, start, end):
         self.text.tag_remove("sel", "1.0", "end")
+        self.unfold_at(self.idx(start))
         self.text.tag_add("sel", self.idx(start), self.idx(end))
         self.text.mark_set("insert", self.idx(end))
         self.text.see(self.idx(start))
@@ -1439,7 +1515,7 @@ class EditorPane(tk.Frame):
         self.gutter.configure(bg=c["gutter_bg"])
         self.text.configure(
             bg=c["editor_bg"], fg=c["editor_fg"],
-            insertbackground=c["editor_fg"], selectbackground=c["selection"],
+            insertbackground=c["editor_fg"], selectbackground=c["text_sel"],
             selectforeground=c["text"],
         )
         if hasattr(self, "hscroll"):
@@ -1461,6 +1537,7 @@ class EditorPane(tk.Frame):
         self.text.tag_lower("curline")
         self.text.tag_raise("hitline")
         self.text.tag_raise("term")
+        self.text.tag_raise("sel")
         self.schedule_gutter()
         self.schedule_highlight()
 
@@ -1557,6 +1634,7 @@ class FindReplaceDialog:
         button("Replace", self.app.replace_one)
         button("Replace all", self.app.replace_all)
         button("Find all", self.app.find_all)
+        button("Mark all", self.app.mark_all)
         button("Close", self.hide, "ghost", tk.RIGHT)
 
         self.top.bind("<Escape>", lambda e: self.hide())
@@ -1591,7 +1669,9 @@ class _DockShim:
         self.app.seg.select(0 if frame is self.app.smart_tab else 1)
 
 
-class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
+class IntPadApp(InsightFeatures, MenuFeatures, LanguageFeatures, CustomFeatures, PanelFeatures, MultiFeatures,
+                SpellFeatures, SessionFeatures, TabFeatures, MarkFeatures, ViewFeatures,
+                NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
                 PluginFeatures, CompareFeatures,
                 FormatFeatures, MarkdownFeatures):
     def __init__(self, root: tk.Tk):
@@ -1613,6 +1693,10 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         self.active = None
         self.main_pane = None
         self.view_class = make_view_class(EditorPane)
+        self.large_class = make_large_class(EditorPane)
+        self.is_mac = IS_MAC
+        self.search_seq = 0
+        self._tab_keys = {}
         self.setup_split()
         self.setup_markdown()
         self.untitled_seq = 0
@@ -1659,6 +1743,9 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
             ["SF Mono", "JetBrains Mono", "Cascadia Code", "Cascadia Mono",
              "Menlo", "Consolas", "Ubuntu Mono", "Noto Sans Mono",
              "Liberation Mono", "DejaVu Sans Mono"], "TkFixedFont")
+        saved_font = self.config.get("editor_font")
+        if saved_font in tkfont.families():
+            self.mono_font = saved_font
 
         self.root.title(f"{APP_NAME} {APP_VERSION}")
         self.root.minsize(900, 560)
@@ -1695,7 +1782,18 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         self.curline_var = tk.BooleanVar(value=self.highlight_current)
         self.syntax_var = tk.BooleanVar(value=self.syntax_enabled)
         self.lang_var = tk.StringVar(value="Plain Text")
-        self.dock_var = tk.BooleanVar(value=True)
+        self.dock_var = tk.BooleanVar(
+            value=bool(self.config.get("dock", True)))
+        self.setup_session(config_dir())
+        self.setup_views()
+        self.glide = intpad_scroll.install(root)
+        self.side_wheel = intpad_scroll.side_wheel(root, self.glide)
+        self.setup_languages(config_dir() / "languages.json", LANGUAGE_DEFS,
+                             EXT_LANG, COMMENT_TOKENS, _SYNTAX_CACHE)
+        self.setup_custom(THEMES)
+        self.setup_panels()
+        self.setup_multi()
+        self.setup_spell()
 
         self.setup_macros()
         self.setup_column()
@@ -1708,7 +1806,10 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         self._build_editor_area()
         self._build_bottom_dock()
         self._set_empty(True, "start")
+        self.setup_drop()
         self._build_menus()
+        if not self.dock_var.get():
+            self.toggle_dock()
         self._bind_shortcuts()
         self.apply_theme()
         self._update_wrap_pill()
@@ -1716,6 +1817,12 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         self.root.after(900, self._maybe_tour)
 
         self._restore_session()
+        self._session_ready = True
+        self.root.after(1000, self._session_tick)
+        try:
+            self.index.sync_open({})        # forget last run's unsaved text
+        except Exception:
+            pass
         self.refresh_index(background=True)
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
         self.root.after(150, self._set_initial_sash)
@@ -1745,11 +1852,12 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
             pass
 
     # ---------------- UI: toolbar ----------------
-    def _tool_button(self, parent, text, command, tip, accent=False):
+    def _tool_button(self, parent, text, command, tip, accent=False,
+                     icon=None):
         btn = PillButton(parent, text, command, (self.ui_font, 10),
                          self.colors(), "accent" if accent else "tool",
-                         "panel_alt", padx=13, pady=6)
-        btn.pack(side=tk.LEFT, padx=2, pady=9)
+                         "panel_alt", padx=10, pady=6, icon=icon)
+        btn.pack(side=tk.LEFT, padx=1, pady=9)
         self._pills.append(btn)
         self._tooltips.append(Tooltip(btn, tip))
         return btn
@@ -1764,32 +1872,58 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         self.toolbar = tk.Frame(self.root, bg=c["panel_alt"])
         self.toolbar.pack(fill=tk.X, side=tk.TOP, padx=6)
 
+        # the right side is packed first, so Smart Search is never squeezed
+        right = tk.Frame(self.toolbar, bg=c["panel_alt"])
+        right.pack(side=tk.RIGHT, padx=10)
         left = tk.Frame(self.toolbar, bg=c["panel_alt"])
         left.pack(side=tk.LEFT, padx=10)
 
-        self._tool_button(left, "New", self.new_tab, "New file (Ctrl+N)")
-        self._tool_button(left, "Open", self.open_file, "Open file (Ctrl+O)")
-        self._tool_button(left, "Save", self.save_active, "Save (Ctrl+S)", True)
+        self._tool_button(left, "", self.new_tab, "New file (Ctrl+N)",
+                          icon="new")
+        self._tool_button(left, "", self.open_file, "Open file (Ctrl+O)",
+                          icon="open")
+        self._tool_button(left, "", self.save_active, "Save (Ctrl+S)",
+                          icon="save")
         self._tool_sep(left)
-        self._tool_button(left, "Undo", lambda: self._event("<<Undo>>"),
-                          "Undo (Ctrl+Z)")
-        self._tool_button(left, "Redo", lambda: self._event("<<Redo>>"),
-                          "Redo (Ctrl+Y)")
+        self._tool_button(left, "", lambda: self._event("<<Undo>>"),
+                          "Undo (Ctrl+Z)", icon="undo")
+        self._tool_button(left, "", lambda: self._event("<<Redo>>"),
+                          "Redo (Ctrl+Y)", icon="redo")
         self._tool_sep(left)
-        self._tool_button(left, "Find", lambda: self.show_find(False),
-                          "Find (Ctrl+F)")
-        self._tool_button(left, "History", self.show_history,
-                          "Version history (Ctrl+Shift+H)")
+        self._tool_button(left, "", lambda: self.show_find(False),
+                          "Find (Ctrl+F)", icon="find")
         self._tool_button(left, "Compare", self.show_compare,
-                          "Compare two texts side by side")
-        self._tool_button(left, "Beautify", self.beautify,
-                          "Tidy the layout of JSON or XML")
+                          "Compare two texts side by side", icon="compare")
+        self.wrap_pill = self._tool_button(
+            left, "", self.flip_wrap, "Word wrap on / off", icon="wrap")
+        # extras: as many as the window has room for (all are in the menus)
+        self._extras = []
 
-        right = tk.Frame(self.toolbar, bg=c["panel_alt"])
-        right.pack(side=tk.RIGHT, padx=10)
+        def extra(icon, command, tip):
+            self._extras.append(self._tool_button(left, "", command, tip,
+                                                  icon=icon))
+
+        def gap():
+            self._tool_sep(left)
+            self._extras.append(self._separators[-1])
+        gap()
+        extra("cut", lambda: self._event("<<Cut>>"), "Cut (Ctrl+X)")
+        extra("copy", lambda: self._event("<<Copy>>"), "Copy (Ctrl+C)")
+        extra("paste", lambda: self._event("<<Paste>>"), "Paste (Ctrl+V)")
+        gap()
+        extra("replace", lambda: self.show_find(True), "Replace (Ctrl+H)")
+        extra("zoomout", self.zoom_out, "Zoom out")
+        extra("zoomin", self.zoom_in, "Zoom in")
+        gap()
+        extra("beautify", self.beautify, "Beautify JSON / XML")
+        extra("clock", self.show_history, "Version history")
+        extra("folders", self.compare_folders, "Compare folders")
+        extra("theme", self.toggle_theme, "Light / dark")
         self.more_menu = tk.Menu(self.root, tearoff=0)
         for label, cmd in (
                 ("Save All", self.save_all),
+                ("Version History...", self.show_history),
+                ("Beautify JSON / XML", self.beautify),
                 ("Replace...", lambda: self.show_find(True)),
                 (None, None),
                 ("Cut", lambda: self._event("<<Cut>>")),
@@ -1811,6 +1945,47 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
                                    menu=self.bookmark_menu(self.more_menu))
         self.more_btn = self._tool_button(right, "More  \u25be", self._show_more,
                                  "Save all, clipboard, zoom, wrap")
+        self.more_btn.pack_configure(side=tk.RIGHT)
+        self.smart_button = PillButton(
+            right, "Smart Search", self.toggle_smart,
+            (self.ui_font, 10, "bold"), c, "soft", "panel_alt",
+            padx=14, pady=7, icon="smart")
+        self.smart_button.pack(side=tk.RIGHT, padx=(2, 8), pady=7)
+        self._pills.append(self.smart_button)
+        self._tooltips.append(Tooltip(
+            self.smart_button, "Show or hide Smart Search (Ctrl+Shift+F)"))
+        self.tools_button = PillButton(
+            right, "Smart Tools", self._show_tools, (self.ui_font, 10), c,
+            "tool", "panel_alt", padx=10, pady=7, icon="spark")
+        self.tools_button.pack(side=tk.RIGHT, padx=(2, 4), pady=7)
+        self._pills.append(self.tools_button)
+        self._tooltips.append(Tooltip(
+            self.tools_button, "Ask this file, key points, topics and more"))
+        self.toolbar.bind("<Configure>", lambda e: self._fit_toolbar(
+            left, right, e.width), add="+")
+
+    def _show_tools(self):
+        button = self.tools_button
+        self.smart_tools_menu(self.root).tk_popup(
+            button.winfo_rootx(),
+            button.winfo_rooty() + button.winfo_height() + 2)
+
+    def _fit_toolbar(self, left, right, width):
+        """Show the extra buttons only while there is room for them."""
+        for widget in self._extras:
+            widget.pack_forget()
+        used = sum(w.winfo_reqwidth() + (12 if w in self._separators else 2)
+                   for w in left.pack_slaves())
+        room = width - right.winfo_reqwidth() - 44
+        for widget in self._extras:
+            line = widget in self._separators
+            used += widget.winfo_reqwidth() + (10 if line else 2)
+            if used > room:
+                break
+            if line:
+                widget.pack(side=tk.LEFT, fill=tk.Y, padx=5, pady=7)
+            else:
+                widget.pack(side=tk.LEFT, padx=1, pady=9)
 
     # ---- search empty state ----
     def _on_query_key(self, _e=None):
@@ -1897,7 +2072,7 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
             for word in topics:
                 chip = PillButton(
                     row, word, lambda w=word: self._fill_query(w, True),
-                    (self.ui_font, 10), c, "chip", "panel", padx=10, pady=3)
+                    (self.ui_font, 10), c, "soft", "panel", padx=10, pady=3)
                 width = chip.winfo_reqwidth()
                 if x + width > 320:
                     row = tk.Frame(wrap, bg=c["panel"])
@@ -1952,6 +2127,8 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
             0, 0, window=self.tab_inner, anchor="nw")
         self.tab_inner.bind("<Configure>", self._on_tab_inner_configure)
         self.tab_canvas.bind("<Configure>", self._on_tab_inner_configure)
+        self.tab_canvas.side_scroll = lambda pixels: \
+            self.tab_canvas.xview_scroll(1 if pixels > 0 else -1, "units")
         self.tab_canvas.bind("<MouseWheel>", self._scroll_tabs)
         self.tab_canvas.bind("<Shift-MouseWheel>", self._scroll_tabs)
         self.tab_canvas.bind("<Button-4>", self._scroll_tabs)
@@ -1979,6 +2156,7 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
             self.tab_arrows.append(button)
         self._arrows_shown = False
         self.tabbar.bind("<Configure>", self._on_tab_inner_configure)
+        self.bind_new_tab_space(self.tabbar, self.tab_canvas, self.tab_inner)
 
     def _on_tab_inner_configure(self, _event=None):
         try:
@@ -2039,7 +2217,7 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
                            if current in self.docs else -1)
         for i, pane in enumerate(self.docs):
             menu.add_radiobutton(label=pane.title(), value=i, variable=chosen,
-                                 command=lambda p=pane: self.set_active(p))
+                                 command=lambda p=pane: self.select_tab(p))
         button = self.tab_arrows[2]
         try:
             menu.tk_popup(button.winfo_rootx(),
@@ -2068,8 +2246,10 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
                 title = title[:-2]
             pill = TabPill(self.tab_inner, title, pane.dirty,
                            pane is current, c, (self.ui_font, 10),
-                           lambda p=pane: self.set_active(p),
-                           lambda p=pane: self.close_pane(p))
+                           lambda p=pane: self.select_tab(p),
+                           lambda p=pane: self.close_pane(p),
+                           on_menu=lambda e, p=pane: self.tab_menu(p, e),
+                           on_drag=lambda x, p=pane: self.drop_tab(p, x))
             pill.pack(side=tk.LEFT, padx=(6, 0), pady=(5, 5))
             pane._tab = pill
         self.tab_inner.update_idletasks()
@@ -2268,14 +2448,11 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
                            padx=10, pady=5)
             lbl.pack(side=tk.RIGHT)
             self.status_labels.append(lbl)
+            if var is self.enc_var:
+                lbl.configure(cursor=HAND)
+                lbl.bind("<Button-1>", lambda e: self.encoding_menu.tk_popup(
+                    e.x_root, e.y_root - 80))
 
-        self.wrap_pill = PillButton(
-            self.statusbar, "Wrap: On", self.flip_wrap, (self.ui_font, 9),
-            c, "ghost", "panel_alt", padx=12, pady=3)
-        self.wrap_pill.pack(side=tk.LEFT, padx=(8, 2), pady=4)
-        self._pills.append(self.wrap_pill)
-        self._tooltips.append(Tooltip(
-            self.wrap_pill, "Wrap long lines so nothing scrolls sideways"))
         self.secret_pill = PillButton(
             self.statusbar, "\u26a0 secrets", self._secret_menu,
             (self.ui_font, 9), c, "ghost", "panel_alt", padx=12, pady=3)
@@ -2404,6 +2581,24 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         search_menu.add_command(label="Find All", command=self.find_all)
         search_menu.add_command(label="Compare Texts...",
                                 command=self.show_compare)
+        search_menu.add_command(label="Compare Files...",
+                                command=self.compare_chosen_files)
+        search_menu.add_command(label="Compare Folders or Archives...",
+                                command=self.compare_folders)
+        search_menu.add_command(label="3-Way Merge...",
+                                command=self.merge_window)
+        search_menu.add_command(label="3-Way Folder Merge...",
+                                command=self.folder_merge_window)
+        saved = tk.Menu(search_menu, tearoff=0)
+
+        def fill_saved():
+            saved.delete(0, tk.END)
+            for name in sorted(self.compare_sessions()) or ["(none saved)"]:
+                saved.add_command(
+                    label=name,
+                    command=lambda n=name: self.open_compare_session(n))
+        saved.configure(postcommand=fill_saved)
+        search_menu.add_cascade(label="Saved Compares", menu=saved)
         search_menu.add_separator()
         search_menu.add_command(label="Go to Line...", accelerator=acc("G"),
                                 command=self.go_to_line)
@@ -2473,13 +2668,39 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         view_menu.add_cascade(label="Appearance", menu=appearance)
         menubar.add_cascade(label="View", menu=view_menu)
         self.npp_menus(file_menu, edit_menu, search_menu, view_menu)
+        self.view_menus(menubar, file_menu, edit_menu, view_menu)
 
-        lang_menu = tk.Menu(menubar, tearoff=0)
-        names = ["Plain Text", "HTML", "XML", "Markdown"] + sorted(LANGUAGE_DEFS)
-        for name in names:
-            lang_menu.add_radiobutton(
-                label=name, variable=self.lang_var, value=name,
-                command=lambda: self.set_language(self.lang_var.get()))
+        encoding_menu = tk.Menu(menubar, tearoff=0)
+        self.fill_encoding_menu(encoding_menu)
+        self.encoding_menu = encoding_menu
+        menubar.add_cascade(label="Encoding", menu=encoding_menu)
+
+        search_menu.add_cascade(label="Smart Tools",
+                                menu=self.smart_tools_menu(search_menu))
+        search_menu.add_command(label="Incremental Search",
+                                accelerator="Ctrl+Alt+I",
+                                command=self.incremental_search)
+        edit_menu.add_separator()
+        cursors = tk.Menu(edit_menu, tearoff=0)
+        cursors.add_command(label="Add Cursor: Ctrl+Click", state=tk.DISABLED)
+        cursors.add_command(label="Add Next Match", accelerator="Ctrl+Alt+D",
+                            command=self.add_next_match)
+        cursors.add_command(label="Cursor on Every Match",
+                            accelerator="Ctrl+Alt+L",
+                            command=self.all_matches_cursors)
+        edit_menu.add_cascade(label="Multiple Cursors", menu=cursors)
+        edit_menu.add_checkbutton(label="Spell Check",
+                                  variable=self.spell_var,
+                                  command=self.toggle_spell)
+        for label, command in (("Clipboard History", self.clipboard_panel),
+                               ("Character Panel", self.character_panel),
+                               ("Document List", self.document_list),
+                               ("Project Panel", self.project_panel),
+                               ("Hex View", self.hex_view)):
+            view_menu.add_command(label=label, command=command)
+
+        lang_menu = self.lang_menu = tk.Menu(menubar, tearoff=0)
+        self.fill_language_menu(lang_menu)
         menubar.add_cascade(label="Language", menu=lang_menu)
 
         settings_menu = tk.Menu(menubar, tearoff=0)
@@ -2497,6 +2718,11 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         settings_menu.add_separator()
         settings_menu.add_command(label="Toggle Theme",
                                   command=self.toggle_theme)
+        settings_menu.add_separator()
+        settings_menu.add_command(label="Style Configurator...",
+                                  command=self.style_configurator)
+        settings_menu.add_command(label="Shortcut Mapper...",
+                                  command=self.shortcut_mapper)
         menubar.add_cascade(label="Settings", menu=settings_menu)
 
         menubar.add_cascade(label="Macro", menu=self.macro_menu(menubar))
@@ -2509,7 +2735,8 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         help_menu.add_command(label="About IntPad++", command=self.show_about)
         menubar.add_cascade(label="Help", menu=help_menu)
 
-        self.root.config(menu=menubar)
+        if not self.setup_menus(menubar):
+            self.root.config(menu=menubar)
         self._refresh_recent_menu()
 
     def _refresh_recent_menu(self):
@@ -2530,6 +2757,9 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         c = self.colors()
         self.root.configure(bg=c["bg"])
         self.toolbar.configure(bg=c["panel_alt"])
+        if getattr(self, "menubar", None):
+            self.menubar.configure(bg=c["panel_alt"])
+        title_bar(self.root, c, self.theme == "dark")
         for child in self.toolbar.winfo_children():
             if child.winfo_class() == "Frame":
                 child.configure(bg=c["panel_alt"])
@@ -2701,7 +2931,7 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
     # ---------------- shortcuts ----------------
     def _shortcut_bindings(self):
         m = "Command" if IS_MAC else "Control"
-        return {
+        return self.remapped({
             f"<{m}-n>": self.new_tab,
             f"<{m}-o>": self.open_file,
             f"<{m}-s>": self.save_active,
@@ -2734,7 +2964,10 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
             **self.edit_shortcuts(),
             **self.macro_shortcuts(),
             **self.column_shortcuts(),
-        }
+            "<Control-Alt-i>": self.incremental_search,
+            "<Control-Alt-d>": self.add_next_match,
+            "<Control-Alt-l>": self.all_matches_cursors,
+        })
 
     def _bind_shortcuts(self):
         for seq, func in self._shortcut_bindings().items():
@@ -2754,7 +2987,11 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
     def new_tab(self, path=None, text=None, eol="LF", activate=True):
         if path is not None:
             return self.open_path(path, activate=activate)
-        self.untitled_seq += 1
+        # one more than the highest "new N" still open
+        self.untitled_seq = 1 + max(
+            (int(m.group(1)) for d in self.docs if not d.path
+             for m in [re.match(r"new (\d+)$", d.untitled_name)] if m),
+            default=0)
         pane = EditorPane(self, path=None, text=text or "", eol=eol,
                           untitled_name=f"new {self.untitled_seq}")
         self.docs.append(pane)
@@ -2778,6 +3015,14 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         except Exception:
             pass
         if changed:
+            # typing must never go into the tab that was just left
+            try:
+                held = self.root.focus_lastfor()
+            except (KeyError, tk.TclError):
+                held = None
+            owner = getattr(held, "pane", None)
+            if owner is not None and owner is not pane:
+                pane.text.focus_set()
             self.lang_var.set(pane.language)
             self.refresh_tabs()
         self.update_status()
@@ -2807,6 +3052,8 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
                     if line:
                         self._jump_to_line(pane, line)
                     return pane
+            if p.stat().st_size > LARGE_FILE:
+                return self._open_large(p, line, activate)
             raw = p.read_bytes()
             if not looks_like_text(p) and not raw.startswith(
                     (b"\xff\xfe", b"\xfe\xff")):
@@ -2835,6 +3082,23 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
             messagebox.showerror("Open failed", str(exc))
             return None
 
+    def _open_large(self, p, line, activate):
+        with open(p, "rb") as f:
+            if f.read(2) in (b"\xff\xfe", b"\xfe\xff"):
+                messagebox.showerror(
+                    "Open failed",
+                    "UTF-16 files this large cannot be opened yet.")
+                return None
+        pane = self.large_class(self, str(p))
+        self.docs.append(pane)
+        self.place_panes()
+        self.add_recent(str(p))
+        if activate:
+            self.set_active(pane)
+        if line:
+            pane.go_line(line)
+        return pane
+
     @staticmethod
     def read_text_file(path, raw=None):
         """File contents as the editor holds them (lines end with \n)."""
@@ -2844,7 +3108,11 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
     reveal = staticmethod(reveal_in_file_manager)
 
     def _jump_to_line(self, pane, line):
+        if getattr(pane, "large", False):
+            pane.go_line(int(line))
+            return
         try:
+            pane.unfold_at(f"{int(line)}.0")
             index = f"{int(line)}.0"
             pane.text.mark_set("insert", index)
             pane.text.see(index)
@@ -2862,18 +3130,39 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
     def save_pane(self, pane, save_as=False):
         if pane is None:
             return False
+        if getattr(pane, "large", False):
+            self.status("This large file is read-only: nothing to save")
+            return True
+        pane = pane.doc
         path = pane.path
         if save_as or not path:
+            self.select_tab(pane)       # show which tab is being saved
             path = filedialog.asksaveasfilename(
                 title="Save file",
-                initialdir=str(default_notes_dir()),
+                initialdir=str(Path(pane.path).parent if pane.path
+                               else default_notes_dir()),
+                initialfile=(Path(pane.path).name if pane.path
+                             else (self.suggested_name(pane)
+                                   or pane.untitled_name)),
+                parent=self.root,
                 defaultextension=".txt",
                 filetypes=[("Text file", "*.txt"), ("Markdown", "*.md"),
                            ("Python", "*.py"), ("All files", "*.*")],
             )
             if not path:
+                pane.text.focus_set()
                 return False
-            pane.path = str(Path(path))
+            path = str(Path(path))
+            other = self._find_pane_by_path(path)
+            if other is not None and other is not pane:
+                if other.dirty:
+                    messagebox.showerror(
+                        "Save As", "That file is open in another tab with "
+                        "unsaved changes. Choose another name.")
+                    return False
+                self.close_pane(other)
+                self.select_tab(pane)
+            pane.path = path
             pane.language = detect_language(pane.path)
             pane.set_language(pane.language)
             self.lang_var.set(pane.language)
@@ -2898,6 +3187,8 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
             except UnicodeEncodeError:  # keep every character the user typed
                 encoding = pane.encoding = "utf-8"
                 self.status("Saved as UTF-8: ANSI cannot hold some characters")
+            if encoding == "utf-16-be":
+                data = "\ufeff" + data
             with open(path, "w", encoding=encoding, newline="") as f:
                 f.write(data)
         except Exception as exc:
@@ -2912,6 +3203,8 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         self.status(f"Saved {pane.path}")
         self.plugins_saved(pane.path)
         self.update_status()
+        if self.active is pane:
+            pane.text.focus_set()
         return True
 
     def show_history(self):
@@ -2939,10 +3232,13 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
             pass
 
     def save_all(self):
+        here = self.active and self.active.doc
         for pane in list(self.docs):
             if pane.dirty:
                 if not self.save_pane(pane):
                     return False
+        if here in self.docs:
+            self.select_tab(here)
         self.status("All documents saved")
         return True
 
@@ -2950,7 +3246,8 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         pane = pane.doc
         if pane not in self.docs:
             return
-        if pane.dirty:
+        if pane.dirty and (pane.path or pane.get_text()):
+            self.select_tab(pane)
             ans = messagebox.askyesnocancel(
                 "Unsaved changes",
                 f"Save changes to {pane.title().rstrip(' *')} before closing?")
@@ -2982,34 +3279,17 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         if self.active:
             self.close_pane(self.active)
 
-    def close_all(self):
-        for pane in list(self.docs):
-            if pane.dirty:
-                ans = messagebox.askyesnocancel(
-                    "Unsaved changes",
-                    f"Save changes to {pane.title().rstrip(' *')}?")
-                if ans is None:
-                    return
-                if ans and not self.save_pane(pane):
-                    return
-        self.close_split()
-        for pane in list(self.docs):
-            self.docs.remove(pane)
-            pane.destroy()
-        self.active = self.main_pane = None
-        self.new_tab()
-
     def next_tab(self):
         if len(self.docs) < 2:
             return
         i = self.docs.index(self.active.doc)
-        self.set_active(self.docs[(i + 1) % len(self.docs)])
+        self.select_tab(self.docs[(i + 1) % len(self.docs)])
 
     def prev_tab(self):
         if len(self.docs) < 2:
             return
         i = self.docs.index(self.active.doc)
-        self.set_active(self.docs[(i - 1) % len(self.docs)])
+        self.select_tab(self.docs[(i - 1) % len(self.docs)])
 
     def add_recent(self, path):
         path = str(Path(path))
@@ -3089,7 +3369,48 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         if again is not None:
             self.refresh_index(force=bool(again), background=True)
 
+    def _index_open_tabs(self):
+        """Let Smart Search read what is in the tabs, saved or not.
+
+        Returns the files whose saved copy is out of date."""
+        def key_of(path):
+            return os.path.normcase(os.path.normpath(path))
+        self._tab_keys, documents, shadowed = {}, {}, set()
+        try:
+            known = {key_of(p) for p in self.index.paths()}
+            for pane in self.docs:
+                if getattr(pane, "large", False):
+                    continue
+                if pane.path and not pane.dirty and key_of(pane.path) in known:
+                    continue
+                if pane.path:
+                    shadowed.add(key_of(pane.path))
+                text = pane.get_text()
+                if not text.strip() or len(text) > 3_000_000:
+                    continue
+                if not getattr(pane, "search_id", None):
+                    self.search_seq += 1
+                    pane.search_id = self.search_seq
+                key = f"tab:{pane.search_id}"
+                self._tab_keys[key] = pane
+                title = (Path(pane.path).name if pane.path
+                         else pane.untitled_name)
+                documents[key] = (title, text)
+            self.index.sync_open(documents)
+        except Exception as exc:
+            self.status(f"Could not search the open tabs: {exc}")
+        return shadowed
+
+    def _source_name(self, source):
+        pane = self._tab_keys.get(source)
+        if pane is not None and pane in self.docs:
+            return pane.title().rstrip(" *")
+        return Path(source).name
+
     def _file_text(self, path):
+        if path.startswith("tab:"):
+            pane = self._tab_keys.get(path)
+            return pane.get_text() if pane in self.docs else ""
         text = self._text_cache.get(path)
         if text is None:
             try:
@@ -3110,7 +3431,18 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         self.smart_entry.focus_set()
         self.smart_entry.select_range(0, tk.END)
 
+    def toggle_smart(self):
+        """The top button: show Smart Search, or hide the panel."""
+        showing = (self.dock_var.get() and self.seg.sel == 0)
+        if showing:
+            self.dock_var.set(False)
+            self.toggle_dock()
+        else:
+            self.focus_smart_search()
+
     def toggle_dock(self):
+        self.config["dock"] = bool(self.dock_var.get())
+        self.save_config_now()
         if self.dock_var.get():
             try:
                 self.vpaned.insert(0, self.bottom, weight=0)
@@ -3135,7 +3467,12 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         if not self.dock_var.get():
             self.dock_var.set(True)
             self.toggle_dock()
-        results = self.index.search(query)
+        shadowed = self._index_open_tabs()
+        results = [r for r in self.index.search(query, top_k=30)
+                   if os.path.normcase(os.path.normpath(r["source"]))
+                   not in shadowed
+                   and (not r["source"].startswith("tab:")
+                        or r["source"] in self._tab_keys)][:12]
         self._show_guidance()
         self.smart_results = results
         self.smart_tree.delete(*self.smart_tree.get_children())
@@ -3155,7 +3492,8 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
             score_pct = int(min(r["score"], 1.5) / 1.5 * 100)
             iid = self.smart_tree.insert(
                 "", "end",
-                values=(Path(r["source"]).name, line, f"{score_pct}%"))
+                values=(self._source_name(r["source"]), line,
+                        f"{score_pct}%"))
             self._smart_map[iid] = i
         first = self.smart_tree.get_children()
         if first:
@@ -3175,9 +3513,10 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         r = self.smart_results[idx]
         line = r.get("line", "?")
         source = r["source"]
-        name = Path(source).name
+        name = self._source_name(source)
+        where = "Open tab" if source.startswith("tab:") else source
         self.smart_preview_path.configure(
-            text=f"{name}   \u00b7   line {line}\n{source}")
+            text=f"{name}   \u00b7   line {line}\n{where}")
         self._set_smart_preview(r["text"], r.get("answer", ""),
                                 r.get("hits", ()))
 
@@ -3188,14 +3527,31 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         for w in self.smart_chips.winfo_children():
             w.destroy()
         chips = analysis.get("chips") or []
-        if chips:
-            tk.Label(self.smart_chips, text="Add to search:", bg=c["panel"],
-                     fg=c["muted"], font=(self.ui_font, 9)).pack(side=tk.LEFT)
+        if not chips:
+            return
+        tk.Label(self.smart_chips, text="Add to search", bg=c["panel"],
+                 fg=c["muted"], font=(self.ui_font, 9), anchor="w"
+                 ).pack(fill=tk.X, padx=14)
+        room = max(220, self.smart_chips.winfo_width() - 28)
+        row, used = None, 0
         for word in chips:
-            PillButton(self.smart_chips, word,
-                       lambda w=word: self._refine_with(w), (self.ui_font, 9),
-                       c, "chip", "panel", padx=9, pady=2
-                       ).pack(side=tk.LEFT, padx=(5, 0))
+            if row is None:
+                row = tk.Frame(self.smart_chips, bg=c["panel"])
+                row.pack(anchor="w", padx=14, pady=(3, 0))
+            chip = PillButton(row, word, lambda w=word: self._refine_with(w),
+                              (self.ui_font, 9), c, "soft", "panel",
+                              padx=8, pady=2)
+            width = chip.winfo_reqwidth() + 6
+            if used and used + width > room:
+                chip.destroy()
+                row = tk.Frame(self.smart_chips, bg=c["panel"])
+                row.pack(anchor="w", padx=14, pady=(3, 0))
+                chip = PillButton(
+                    row, word, lambda w=word: self._refine_with(w),
+                    (self.ui_font, 9), c, "soft", "panel", padx=8, pady=2)
+                used = 0
+            chip.pack(side=tk.LEFT, padx=(0, 6))
+            used += width
 
     def _refine_with(self, word):
         base = self.smart_var.get().strip()
@@ -3250,8 +3606,18 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         if not r:
             self.status("Select a smart search hit first.")
             return
-        pane = self.open_path(r["source"])
+        if r["source"].startswith("tab:"):
+            pane = self._tab_keys.get(r["source"])
+            if pane not in self.docs:
+                self.status("That tab has been closed")
+                return
+            self.select_tab(pane)
+        else:
+            pane = self.open_path(r["source"])
         if pane is None:
+            return
+        if getattr(pane, "large", False):
+            pane.go_line(r.get("line", 1))
             return
         pane.highlight_range(r["start"], r["end"], self._smart_terms(),
                              whole_lines=True)
@@ -3296,12 +3662,12 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
 
     def reveal_smart_result(self):
         r = self._selected_smart()
-        if r:
+        if r and not r["source"].startswith("tab:"):
             reveal_in_file_manager(r["source"])
 
     def copy_smart_path(self):
         r = self._selected_smart()
-        if r:
+        if r and not r["source"].startswith("tab:"):
             self.root.clipboard_clear()
             self.root.clipboard_append(r["source"])
             self.status("File path copied")
@@ -3321,6 +3687,12 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
             self.set_markdown_mode("code")
         if self.dialog is None:
             self.dialog = FindReplaceDialog(self)
+        if self.active is not None:
+            picked = self.active.text.tag_ranges("sel")
+            if picked:
+                word = self.active.text.get(picked[0], picked[1])
+                if word and "\n" not in word and len(word) < 200:
+                    self.dialog.find_var.set(word)
         self.dialog.show(replace)
 
     def _find_pattern(self):
@@ -3328,6 +3700,9 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
             self.dialog = FindReplaceDialog(self)
         d = self.dialog
         raw = d.find_var.get()
+        if not raw and self.active is not None:
+            raw = self.selected_word(self.active)
+            d.find_var.set(raw)
         if not raw:
             self.status("Enter text to find.")
             return None
@@ -3347,6 +3722,9 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         pat = self._find_pattern()
         if pane is None or pat is None:
             return
+        if getattr(pane, "large", False):
+            pane.find(pat, True)
+            return
         content = pane.get_text()
         matches = list(pat.finditer(content))
         if not matches:
@@ -3363,7 +3741,7 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
             else:
                 self.status("Reached end of document")
                 return
-        pane.select_range(nxt.start(), nxt.end())
+        self.show_found(pane, nxt, matches)
         pos = matches.index(nxt) + 1
         self.dialog.set_status(
             f"{pos} of {len(matches)}" + (" (wrapped)" if wrapped else ""))
@@ -3373,6 +3751,9 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         pane = self.active
         pat = self._find_pattern()
         if pane is None or pat is None:
+            return
+        if getattr(pane, "large", False):
+            pane.find(pat, False)
             return
         content = pane.get_text()
         matches = list(pat.finditer(content))
@@ -3396,7 +3777,7 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
             else:
                 self.status("Reached start of document")
                 return
-        pane.select_range(prev.start(), prev.end())
+        self.show_found(pane, prev, matches)
         pos = matches.index(prev) + 1
         self.dialog.set_status(
             f"{pos} of {len(matches)}" + (" (wrapped)" if wrapped else ""))
@@ -3406,6 +3787,9 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         pane = self.active
         pat = self._find_pattern()
         if pane is None or pat is None:
+            return
+        if getattr(pane, "read_only", False):
+            self.status("This tab is read-only")
             return
         d = self.dialog
         sel = pane.text.tag_ranges("sel")
@@ -3431,6 +3815,9 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         pane = self.active
         pat = self._find_pattern()
         if pane is None or pat is None:
+            return
+        if getattr(pane, "read_only", False):
+            self.status("This tab is read-only")
             return
         d = self.dialog
         content = pane.get_text()
@@ -3688,7 +4075,8 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         if n:
             pill.set_text(f"\u26a0 {n} secret" + ("s" if n != 1 else ""))
             if not pill.winfo_ismapped():
-                pill.pack(side=tk.LEFT, padx=2, pady=4, after=self.wrap_pill)
+                pill.pack(side=tk.LEFT, padx=2, pady=4,
+                          before=self.status_label)
         else:
             pill.pack_forget()
 
@@ -3723,8 +4111,8 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         pill = getattr(self, "wrap_pill", None)
         if pill:
             on = self.wrap_enabled
-            pill.kind = "accent" if on else "ghost"
-            pill.set_text("Wrap: On" if on else "Wrap: Off")
+            pill.kind = "chip" if on else "tool"    # filled while on
+            pill.set_text("")
 
     def toggle_wrap(self):
         self.wrap_enabled = bool(self.wrap_var.get())
@@ -3837,15 +4225,28 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
             self.eol_var.set("-")
             self.lang_status_var.set("-")
             return
+        if getattr(pane, "large", False):
+            row, col = map(int, pane.text.index("insert").split("."))
+            line = pane.line_of(pane.top_offset)
+            self.lncol_var.set(f"Ln {line + row - 1 if line else '?'}, "
+                               f"Col {col + 1}")
+            self.sel_var.set("Sel 0")
+            self.len_var.set(f"Len {pane.size:,}")
+            self.lines_var.set(f"Lines {pane.total_lines or '...'}")
+            self.eol_var.set("-")
+            self.lang_status_var.set("Large file")
+            self.enc_var.set("UTF-8")
+            return
         index = pane.text.index("insert")
         line, col = index.split(".")
         self.lncol_var.set(f"Ln {line}, Col {int(col) + 1}")
         sel = pane.text.tag_ranges("sel")
         sel_len = len(pane.text.get(sel[0], sel[1])) if sel else 0
         self.sel_var.set(f"Sel {sel_len}")
-        content = pane.get_text()
-        self.len_var.set(f"Len {len(content)}")
-        self.lines_var.set(f"Lines {content.count(chr(10)) + 1}")
+        counted = pane.text.count("1.0", "end-1c", "chars")
+        self.len_var.set(f"Len {counted[0] if counted else 0}")
+        self.lines_var.set(
+            f"Lines {pane.text.index('end-1c').split('.')[0]}")
         self.eol_var.set(pane.eol)
         self.lang_status_var.set(pane.language)
         self.enc_var.set(encoding_name(getattr(pane.doc, "encoding", "utf-8")))
@@ -3929,6 +4330,8 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
 
     # ---------------- session / close ----------------
     def _restore_session(self):
+        if self.restore_session_state():
+            return
         paths = [p for p in self.config.get("session", [])
                  if p and Path(p).exists()]
         opened = []
@@ -3963,8 +4366,12 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
         save_config(self.config)
 
     def on_close(self):
+        # unsaved tabs come back next time, so there is nothing to ask; only
+        # if they could not be backed up (or a second window) do we ask
+        kept = self.save_session_state()
         for pane in list(self.docs):
-            if pane.dirty:
+            if not kept and pane.dirty:
+                self.select_tab(pane)
                 ans = messagebox.askyesnocancel(
                     "Unsaved changes",
                     f"Save changes to {pane.title().rstrip(' *')} before exiting?")
@@ -3973,10 +4380,19 @@ class IntPadApp(NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitF
                 if ans and not self.save_pane(pane):
                     return
         self._save_session()
+        self.release_session()
+        self.remove_print_page()
+        try:
+            self.index.sync_open({})
+        except Exception:
+            pass
         self.root.destroy()
 
 
 def main():
+    code = run_command_line(sys.argv[1:])
+    if code is not None:            # a report or merge with no window
+        sys.exit(code)
     if IS_WIN:
         try:
             import ctypes
@@ -3992,9 +4408,14 @@ def main():
                 app.open_path(p)
         try:
             root.createcommand("::tk::mac::OpenDocument", _open_docs)
+            root.createcommand("::tk::mac::Quit", app.on_close)
         except tk.TclError:
             pass
-    for arg in sys.argv[1:]:
+    args = sys.argv[1:]
+    if len(args) == 3 and args[0] == "--compare":
+        root.after(300, app.compare_paths, args[1], args[2])
+        args = []
+    for arg in args:
         if Path(arg).is_file():
             app.open_path(arg)
     root.mainloop()

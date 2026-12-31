@@ -15,7 +15,26 @@ from intpad_ui import PillButton, messagebox
 from intpad_widgets import Check, entry
 
 ENCODINGS = (("UTF-8", "utf-8"), ("UTF-8 with BOM", "utf-8-sig"),
-             ("UTF-16", "utf-16"), ("ANSI (Windows-1252)", "cp1252"))
+             ("UTF-16 LE with BOM", "utf-16"),
+             ("UTF-16 BE with BOM", "utf-16-be"),
+             ("ANSI (Windows-1252)", "cp1252"))
+CHARSETS = (
+    ("Western", (("ISO 8859-1", "latin-1"), ("ISO 8859-15", "iso8859-15"),
+                 ("OEM 437", "cp437"), ("OEM 850", "cp850"),
+                 ("Mac Roman", "mac_roman"))),
+    ("Central European", (("Windows-1250", "cp1250"),
+                          ("ISO 8859-2", "iso8859-2"))),
+    ("Cyrillic", (("Windows-1251", "cp1251"), ("KOI8-R", "koi8-r"),
+                  ("KOI8-U", "koi8-u"), ("OEM 866", "cp866"))),
+    ("Greek, Turkish, Baltic", (("Windows-1253", "cp1253"),
+                                ("Windows-1254", "cp1254"),
+                                ("Windows-1257", "cp1257"))),
+    ("Hebrew, Arabic", (("Windows-1255", "cp1255"),
+                        ("Windows-1256", "cp1256"))),
+    ("East Asian", (("Shift-JIS", "shift_jis"), ("GB 18030", "gb18030"),
+                    ("Big5", "big5"), ("EUC-KR", "euc_kr"),
+                    ("Thai 874", "cp874"), ("Vietnamese 1258", "cp1258"))),
+)
 SKIP_DIRS = {".git", ".svn", "node_modules", "__pycache__", ".venv", "venv"}
 MAX_HITS, MAX_BYTES = 2000, 5_000_000
 
@@ -36,7 +55,9 @@ ANY_SYMBOL = (r"^[ \t]*(?:(?:public|private|protected|static|export|async)[ \t]+
 
 def detect_encoding(raw):
     """The encoding a file is in, so that saving keeps it."""
-    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+    if raw.startswith(b"\xfe\xff"):
+        return "utf-16-be"
+    if raw.startswith(b"\xff\xfe"):
         return "utf-16"
     if raw.startswith(b"\xef\xbb\xbf"):
         return "utf-8-sig"
@@ -44,11 +65,16 @@ def detect_encoding(raw):
         raw.decode("utf-8")
         return "utf-8"
     except UnicodeDecodeError:
-        return "cp1252"
+        try:
+            raw.decode("cp1252")
+            return "cp1252"
+        except UnicodeDecodeError:
+            return "latin-1"
 
 
 def encoding_name(code):
-    return next((n for n, c in ENCODINGS if c == code), "UTF-8")
+    every = list(ENCODINGS) + [e for _g, group in CHARSETS for e in group]
+    return next((n for n, c in every if c == code), code.upper())
 
 
 def symbols(text, language):
@@ -245,7 +271,7 @@ class NppFeatures:
     def set_encoding(self, code):
         """Save the current file in this encoding from now on."""
         pane = self.active and self.active.doc
-        if pane is None:
+        if pane is None or getattr(pane, "large", False):
             return
         pane.encoding = code
         pane.dirty = True
@@ -256,7 +282,7 @@ class NppFeatures:
     def reopen_with_encoding(self, code):
         """Read the file again, for one that opened with the wrong characters."""
         pane = self.active and self.active.doc
-        if pane is None or not pane.path:
+        if pane is None or not pane.path or getattr(pane, "large", False):
             self.status("Save the file first: there is nothing to reopen")
             return
         if pane.dirty and not messagebox.askyesno(
@@ -274,6 +300,26 @@ class NppFeatures:
         pane.dirty = False
         self.refresh_tabs()
         self.update_status()
+
+    def fill_encoding_menu(self, menu):
+        for name, code in ENCODINGS:
+            menu.add_command(label=f"Convert to {name}",
+                             command=lambda c=code: self.set_encoding(c))
+        menu.add_separator()
+        again = tk.Menu(menu, tearoff=0)
+        for name, code in ENCODINGS:
+            again.add_command(
+                label=name,
+                command=lambda c=code: self.reopen_with_encoding(c))
+        for group, entries in CHARSETS:
+            again.add_separator()
+            sets = tk.Menu(again, tearoff=0)
+            for name, code in entries:
+                sets.add_command(
+                    label=name,
+                    command=lambda c=code: self.reopen_with_encoding(c))
+            again.add_cascade(label=group, menu=sets)
+        menu.add_cascade(label="Read File As", menu=again)
 
     # -- more line tools -------------------------------------------------
     def reverse_lines(self):
@@ -336,7 +382,7 @@ class NppFeatures:
 
     def toggle_read_only(self):
         pane = self.active and self.active.doc
-        if pane is None:
+        if pane is None or getattr(pane, "large", False):
             return
         pane.read_only = not getattr(pane, "read_only", False)
         self._apply_read_only(pane)
@@ -348,7 +394,7 @@ class NppFeatures:
     def toggle_monitoring(self):
         """Follow a growing file, such as a log."""
         pane = self.active and self.active.doc
-        if pane is None or not pane.path:
+        if pane is None or not pane.path or getattr(pane, "large", False):
             self.status("Open a saved file to monitor it")
             return
         if pane.dirty and not getattr(pane, "monitoring", False):

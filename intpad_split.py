@@ -100,7 +100,7 @@ class SplitFeatures:
         if source is None:                  # keep what the view shows
             source = (self.split_view.source if self.split_view
                       else self.main_pane)
-        if source is None:
+        if source is None or getattr(source, "large", False):
             return
         self.close_split()
         c = self.colors()

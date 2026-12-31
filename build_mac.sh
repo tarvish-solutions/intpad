@@ -10,7 +10,7 @@ DMG_NAME="IntPad++-${APP_VERSION}.dmg"
 echo "==> Preparing Python environment"
 python3.14 -m venv .venv
 source .venv/bin/activate
-pip install --upgrade pip pyinstaller pillow
+pip install --upgrade pip pyinstaller pillow tkinterdnd2
 
 echo "==> Generating icons"
 python make_icon.py
@@ -22,6 +22,7 @@ pyinstaller --noconfirm --clean --windowed \
   --add-data "assets/icon.png:assets" \
   --add-data "assets/logo.png:assets" \
   --add-data "assets/meaning.bin:assets" \
+  --collect-all tkinterdnd2 \
   --osx-bundle-identifier com.intpad.notepad \
   smart_notepad.py
 

@@ -40,6 +40,14 @@ pre{background:var(--soft);padding:12px 14px;border-radius:12px;overflow:auto;fo
 .news{max-width:640px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 24px}
 .news ul{margin:8px 0 0;padding-left:20px;color:var(--muted);font-size:15px}
 .card h3{display:flex;align-items:center;justify-content:center;gap:10px}.os{width:26px;height:26px;fill:currentColor;flex:none}
+.glimpse{margin:56px 0 0;text-align:center}.glimpse img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.10)}
+.cmd{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--soft);padding:8px 8px 8px 14px;border-radius:12px;margin:10px 0}
+.cmd code{background:none;padding:0;overflow:auto;white-space:nowrap}
+.copy{flex:none;display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--muted);cursor:pointer}
+.copy:hover{color:var(--text)}.copy svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.all{columns:3 260px;column-gap:18px}.all div{break-inside:avoid;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 24px;margin:0 0 18px}
+.all h3{margin:0 0 8px;font-size:18px}.all ul{margin:0;padding-left:18px;color:var(--muted);font-size:15px}.all li{margin:4px 0}
+@media (max-width:560px){nav{flex-direction:column;gap:8px}}
 .quote{max-width:640px;margin:70px auto 0;text-align:center;font-size:clamp(22px,3vw,28px);line-height:1.35;letter-spacing:-.01em}
 .quote+footer{padding-top:34px}
 footer{text-align:center;color:var(--muted);font-size:14px;padding:70px 0 46px}
@@ -47,7 +55,7 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:70px 0 46px}
 </head>
 <body>
 <div class="wrap">
-  <nav><span>IntPad++</span><span><a href="https://github.com/vikaskonaparthi/intpad/blob/main/CONTRIBUTING.md" style="margin-right:18px">Contribute on GitHub</a><a href="#download">Download</a></span></nav>
+  <nav><span>IntPad++</span><span><a href="https://github.com/vikaskonaparthi/intpad/blob/main/CONTRIBUTING.md" style="margin-right:18px">Contribute on GitHub</a><a href="#all" style="margin-right:18px">All features</a><a href="#download">Download</a></span></nav>
   <header class="hero">
     <img class="logo" src="icon.png?v=2" alt="IntPad++ icon">
     <h1>Notes that understand<br>what you mean.</h1>
@@ -62,6 +70,11 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:70px 0 46px}
     <p class="small" style="text-align:center">Free and open source · No account · Works offline</p>
   </section>
 
+  <figure class="glimpse">
+    <img src="app.png" width="1360" height="780" loading="lazy" alt="IntPad++ with Smart Search finding a note about restarting a server">
+    <figcaption class="small">Ask for “restart a worker” and it finds the line about rebooting.</figcaption>
+  </figure>
+
   <section id="news" hidden>
     <h2>What's new</h2>
     <div class="news"><b id="newsVer"></b><ul id="newsList"></ul>
@@ -70,18 +83,30 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:70px 0 46px}
 
   <h2>Made to feel effortless</h2>
   <div class="feat">
-    <div><b>Search by meaning</b><span>Ask in plain words. IntPad++ finds notes that mean the same thing, even with different words, and handles typos and dates. It runs on your device, with no online AI service.</span></div>
-    <div><b>Compare two files</b><span>Paste or open two texts and see them side by side, with every changed line and character highlighted.</span></div>
-    <div><b>Never lose a version</b><span>Every save keeps your last versions. Compare in colour and restore with one click.</span></div>
-    <div><b>Smart, safe copy &amp; paste</b><span>Secrets are underlined, pasted text is cleaned, and commands fill their own placeholders.</span></div>
-    <div><b>Private by design</b><span>No account, no tracking, no cloud. Your notes never leave your computer.</span></div>
-    <div><b>Power editing</b><span>Record macros, edit whole columns, split the view and add your own plugins.</span></div>
+    <div><b>Search by meaning</b><span>Ask in plain words. IntPad++ finds notes that mean the same thing, even with different words, including tabs you haven’t saved.</span></div>
+    <div><b>Smart Tools</b><span>Ask the file you’re reading, pull out its key points, group lines by topic and spot near-repeats. It all runs on your device.</span></div>
+    <div><b>Compare anything</b><span>Texts, folders, Word, Excel and PDF, side by side. Copy a single line across with one click, or merge three versions.</span></div>
+    <div><b>Opens huge files</b><span>Jump around files of 10 GB and more without loading them into memory.</span></div>
+    <div><b>Nothing gets lost</b><span>Unsaved tabs come back after a restart, and every save keeps your earlier versions.</span></div>
+    <div><b>Power editing</b><span>Multiple cursors, column editing, macros, plugins and highlighting for 70+ languages.</span></div>
   </div>
 
+  <section id="all">
+    <h2>Everything it can do</h2>
+    <div class="all">
+      <div><h3>Search</h3><ul><li>Smart Search in plain words, by meaning</li><li>Handles typos, similar words and dates</li><li>Includes tabs you haven’t saved</li><li>Suggested words to narrow a search</li><li>Find, replace and Find All</li><li>Find as you type</li><li>Find the selected word</li><li>Find in files</li><li>Bookmarks: copy, cut, delete or invert marked lines</li><li>Go to line and function list</li></ul></div>
+      <div><h3>Smart Tools, on your device</h3><ul><li>Ask the file you’re reading</li><li>Key points</li><li>Group lines by topic</li><li>Find similar and repeated lines</li><li>Suggest a file name</li><li>Find related notes</li></ul></div>
+      <div><h3>Compare and merge</h3><ul><li>Two texts side by side, changes highlighted</li><li>Copy one line or one change across</li><li>Ignore spaces, capitals or chosen text</li><li>Align lines by hand</li><li>Folders and ZIP or TAR archives</li><li>Copy, mirror and sync folders</li><li>Word, Excel, PowerPoint, OpenDocument and PDF text</li><li>Tables (CSV, TSV), bytes and pictures</li><li>MP3 tags and program versions</li><li>3-way merge of files and folders</li><li>HTML, CSV and patch reports</li><li>Saved comparisons and command line</li></ul></div>
+      <div><h3>Editing</h3><ul><li>Multiple cursors</li><li>Column editing</li><li>Macros</li><li>Sort, trim, join, move and de-duplicate lines</li><li>Change case, Base64, URL and hex</li><li>Beautify JSON and XML</li><li>Auto-complete and auto-close brackets</li><li>Spell check</li><li>Toggle comments, insert date and time</li><li>MD5, SHA-1 and SHA-256 checksums</li></ul></div>
+      <div><h3>Files and safety</h3><ul><li>Unsaved tabs come back after a restart</li><li>Version history for every file</li><li>Opens files of 10 GB and more</li><li>Drag and drop, recent files, reopen closed tab</li><li>Many encodings and line endings</li><li>Watch files that change on disk</li><li>Read-only mode and print</li><li>Secrets underlined and hidden on screen</li><li>Fill in command placeholders before copying</li><li>No account and no tracking</li></ul></div>
+      <div><h3>View and make it yours</h3><ul><li>Highlighting for 70+ languages, or define your own</li><li>Markdown: code, preview or side by side</li><li>Split view and code folding</li><li>Document map and show spaces</li><li>Project, clipboard, character and document panels</li><li>Folder as workspace and hex view</li><li>Light and dark</li><li>Choose colours, font and keyboard shortcuts</li><li>Plugins written in Python</li><li>Full screen and always on top</li></ul></div>
+    </div>
+  </section>
+
   <h2>Installing</h2>
-  <details><summary>macOS</summary><p>Open the DMG, drag IntPad++ onto Applications, then open it. If macOS says it can't verify the app, this is an unsigned build: right-click IntPad++, choose Open, then Open again, or run <code>xattr -cr /Applications/IntPad++.app</code>.</p></details>
+  <details><summary>macOS</summary><p>Open the DMG, drag IntPad++ onto Applications, then open it. If macOS says it can't verify the app, this is an unsigned build: right-click IntPad++, choose Open, then Open again, or run this in Terminal:</p><div class="cmd"><code>xattr -cr /Applications/IntPad++.app</code><button type="button" class="copy" aria-label="Copy command" title="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button></div></details>
   <details><summary>Windows</summary><p>Run <code>IntPad++-Setup.exe</code>. If SmartScreen says "Windows protected your PC", choose <b>More info</b> then <b>Run anyway</b> (shown only for unsigned builds).</p></details>
-  <details><summary>Linux</summary><p>In the folder where you saved the download, run:</p><pre>sudo apt install ./intpad*.deb</pre><p>Then open IntPad++ from your applications menu.</p></details>
+  <details><summary>Linux</summary><p>In the folder where you saved the download, run:</p><div class="cmd"><code>sudo apt install ./intpad*.deb</code><button type="button" class="copy" aria-label="Copy command" title="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button></div><p>Then open IntPad++ from your applications menu.</p></details>
 
   <blockquote class="quote">“Write it once. Find it by what you meant.”</blockquote>
 
@@ -133,6 +158,17 @@ function show(releases){
   });
   if(total>=SHOW_FROM)note.textContent="Free for Mac, Windows and Linux · "+times(total)+" so far";
 }
+// Each command has a copy button; the tick shows that it worked.
+var TICK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7"/></svg>';
+Array.prototype.forEach.call(document.querySelectorAll(".copy"),function(b){
+  var icon=b.innerHTML,code=b.parentNode.querySelector("code");
+  function done(){b.innerHTML=TICK;b.title="Copied";setTimeout(function(){b.innerHTML=icon;b.title="Copy";},1600);}
+  function select(){var r=document.createRange();r.selectNodeContents(code);var s=getSelection();s.removeAllRanges();s.addRange(r);return document.execCommand("copy");}
+  b.addEventListener("click",function(){
+    var fallback=function(){if(select())done();};
+    if(navigator.clipboard)navigator.clipboard.writeText(code.textContent).then(done,fallback);else fallback();
+  });
+});
 show(null);
 // The newest entry of release-notes.txt, which GitHub releases use too.
 fetch("release-notes.txt",{cache:"no-cache"})

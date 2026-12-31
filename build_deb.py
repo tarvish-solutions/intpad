@@ -102,6 +102,7 @@ def build_binary() -> Path:
          "--add-data", f"{ROOT / 'assets' / 'icon.png'}:assets",
          "--add-data", f"{ROOT / 'assets' / 'logo.png'}:assets",
          "--add-data", f"{ROOT / 'assets' / 'meaning.bin'}:assets",
+         "--collect-all", "tkinterdnd2",
          str(ROOT / "smart_notepad.py")], check=True)
     return work / "IntPad"
 

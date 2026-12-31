@@ -62,3 +62,22 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Launch {#AppName}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+// The program files are always removed. Settings, the search index, version
+// history and unsaved-tab backups are removed only if the user says so. The
+// notes folder is never touched.
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Data: String;
+begin
+  if CurUninstallStep <> usPostUninstall then
+    exit;
+  Data := ExpandConstant('{userappdata}\IntPad');
+  if DirExists(Data) then
+    if SuppressibleMsgBox('Also delete IntPad++ settings, search index, ' +
+        'version history and unsaved tabs?' + #13#10 + #13#10 +
+        'Your saved notes and files are kept either way.',
+        mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
+      DelTree(Data, True, True, True);
+end;

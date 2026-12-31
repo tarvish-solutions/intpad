@@ -178,40 +178,24 @@ def button_look(c, kind, state, bg):
 
     face holds the surface() arguments top, bottom, edge, shadow and gloss.
     """
+    """Light and neutral: plain words, or a white key with a fine border."""
     dark = sum(int(c["bg"][i:i + 2], 16) for i in (1, 3, 5)) < 384
-    if kind == "accent":
-        base = c["accent"]
-        if state == "press":
-            low = _mix(base, BLACK, .14)
-            return (low, low, _mix(base, BLACK, .30), 0.0, 0.0), c["accent_text"]
-        if state == "hover":
-            base = _mix(base, WHITE, .08)
-        return ((_mix(base, WHITE, .16), base, _mix(base, BLACK, .14),
-                 .40 if dark else .24, .26), c["accent_text"])
-    if kind == "chip":
-        base = c["selection"]
-        lift = {"normal": .30, "hover": .55, "press": 0}[state]
-        if dark:
-            lift *= .25
-        return ((_mix(base, WHITE, lift), base, _mix(base, c["accent"], .28),
-                 0.0 if state == "press" else .10, .10), 
-                c["text"] if dark else c["accent"])
-    if kind == "ghost" and state == "normal":
-        return None, c["muted"]
-    if dark:
-        lift = {"normal": (.15, .09), "hover": (.21, .14),
-                "press": (.07, .07)}[state]
-        edge = _mix(c["bg"], WHITE, .19 if state != "hover" else .28)
-        return ((_mix(c["bg"], WHITE, lift[0]), _mix(c["bg"], WHITE, lift[1]),
-                 edge, 0.0 if state == "press" else .40,
-                 0.0 if state == "press" else .07), c["text"])
-    if state == "press":
-        return (c["soft"], c["soft"], c["control"], 0.0, 0.0), c["text"]
-    edge = _mix(c["border"], c["control"], .35)
-    bottom = "#f3f3f8"
-    if state == "hover":
-        edge, bottom = _mix(c["border"], c["accent"], .42), c["soft"]
-    return (WHITE, bottom, edge, .11, 0.0), c["text"]
+    def flat(fill, edge=None):
+        return (fill, fill, edge or fill, 0.0, 0.0)
+    pressed = _mix(c["soft"], c["text"], .07)
+    if kind in ("accent", "chip"):      # the main button, or one switched on
+        face = _mix(c["panel"], WHITE, .08) if dark else c["panel"]
+        fill = {"normal": face, "hover": c["soft"], "press": pressed}[state]
+        edge = _mix(c["border"], c["text"], .09)
+        shadow = 0.0 if state == "press" else (.30 if dark else .09)
+        return (fill, fill, edge, shadow, 0.0), c["text"]
+    if kind in ("ghost", "tool"):           # plain words until you point
+        if state == "normal":
+            return None, c["muted"] if kind == "ghost" else c["text"]
+        return flat(c["soft"] if state == "hover" else pressed), c["text"]
+    fill = {"normal": c["panel"], "hover": c["soft"], "press": pressed}[state]
+    edge = _mix(c["border"], c["text"], .06)
+    return flat(fill, edge), c["text"]
 
 
 class PillButton(tk.Canvas):
@@ -223,7 +207,9 @@ class PillButton(tk.Canvas):
     """
 
     def __init__(self, parent, text, command, font, colors, kind="tool",
-                 bg_key="panel_alt", padx=14, pady=6, anchor="center"):
+                 bg_key="panel_alt", padx=14, pady=6, anchor="center",
+                 icon=None):
+        self.icon, self._icon_size = icon, 0
         self._font = tkfont.Font(family=font[0], size=font[1],
                                  weight=font[2] if len(font) > 2 else "normal")
         self._bold = tkfont.Font(family=font[0], size=font[1], weight="bold")
@@ -232,6 +218,8 @@ class PillButton(tk.Canvas):
         self.bg_key, self.c = bg_key, colors
         self.state = "normal"
         h = self._font.metrics("linespace") + 2 * pady + 3
+        if icon:
+            self._icon_size = self._font.metrics("linespace")
         w = self._natural(text, h)
         super().__init__(parent, width=w, height=h, highlightthickness=0,
                          bd=0, bg=colors[bg_key], cursor=HAND)
@@ -245,6 +233,8 @@ class PillButton(tk.Canvas):
 
     def _natural(self, text, height):
         widest = max(self._font.measure(text), self._bold.measure(text))
+        if self.icon:
+            widest += self._icon_size + (6 if text else 0)
         return max(height, widest + 2 * self._padx)     # "+" stays square
 
     def _resized(self, event):
@@ -289,6 +279,21 @@ class PillButton(tk.Canvas):
         font = self._bold if self.kind in ("accent", "chip") else self._font
         y = (h - 1) // 2 - text_lift(self, font) + (self.state == "press")
         x = self._padx if self._anchor == "w" else w / 2
+        if self.icon:
+            size = self._icon_size
+            gap = 6 if self.text else 0
+            left = (w - size - gap - font.measure(self.text)) / 2
+            fill = face[0] if face else bg
+            k = size / 66                 # the strokes live on a 100 x 100 disc
+            strokes = [(s[0], *((v - 50) * k + size / 2 for v in s[1:3]),
+                        *([s[3] * k, max(1.3, s[4] * k)] if s[0] == "ring" else
+                          [(s[3] - 50) * k + size / 2,
+                           (s[4] - 50) * k + size / 2, max(1.3, s[5] * k)]))
+                       for s in ICON_STROKES[self.icon]]
+            self._glyph = smooth_icon(self, size, fill, fill, fg, strokes)
+            self.create_image(left, (h - size) // 2, image=self._glyph,
+                              anchor="nw")
+            x = left + size + gap + font.measure(self.text) / 2
         self.create_text(x, y, text=self.text, fill=fg, font=font,
                          anchor=self._anchor)
 
@@ -846,13 +851,13 @@ class SlimScrollbar(tk.Canvas):
         c = self.c
         bg = c[self.bg_key]
         if self._drag is not None:
-            col, w = c["accent"], 8
+            col, w = _mix(bg, c["muted"], 1.0), 10
         elif self._hover:
-            col, w = _mix(bg, c["muted"], 0.85), 8
+            col, w = _mix(bg, c["muted"], 0.8), 10
         elif self._active:
-            col, w = _mix(bg, c["muted"], 0.6), 6
+            col, w = _mix(bg, c["muted"], 0.65), 8
         else:
-            col, w = _mix(bg, c["muted"], 0.32), 6
+            col, w = _mix(bg, c["muted"], 0.45), 8
         mid = self.thick / 2
         x1, x2 = mid - w / 2, mid + w / 2
         box = ((x1, start, x2, start + tl) if self.vertical
@@ -895,8 +900,10 @@ class TabPill(tk.Canvas):
     H = 30
 
     def __init__(self, parent, title, dirty, active, colors, font,
-                 on_select, on_close, bg_key="panel_alt"):
+                 on_select, on_close, bg_key="panel_alt", on_menu=None,
+                 on_drag=None):
         self.name, self.dirty, self.active = title, dirty, active
+        self.on_menu, self.on_drag, self._pressed = on_menu, on_drag, None
         self.c, self.bg_key = colors, bg_key
         self.on_select, self.on_close = on_select, on_close
         self._f = tkfont.Font(family=font[0], size=font[1],
@@ -910,8 +917,12 @@ class TabPill(tk.Canvas):
         self.bind("<Leave>", lambda e: self._h(False))
         self.bind("<Motion>", self._move)
         self.bind("<ButtonPress-1>", self._click)
-        self.bind("<ButtonPress-2>", lambda e: self.on_close())
-        self.bind("<ButtonPress-3>", lambda e: self.on_select())
+        for button in (("<Button-2>", "<Button-3>", "<Control-Button-1>")
+                       if sys.platform == "darwin" else ("<Button-3>",)):
+            self.bind(button, self._menu)
+        if sys.platform != "darwin":
+            self.bind("<ButtonPress-2>", lambda e: self.on_close())
+        self.bind("<ButtonRelease-1>", self._release)
         self.draw()
 
     def _h(self, on):
@@ -930,7 +941,21 @@ class TabPill(tk.Canvas):
         if e.x > self.w - 28:
             self.on_close()
         else:
+            self._pressed = e.x_root
+
+    def _release(self, e):
+        start, self._pressed = self._pressed, None
+        if start is None:
+            return
+        if self.on_drag and abs(e.x_root - start) > 12:
+            self.on_drag(e.x_root)
+        else:
             self.on_select()
+
+    def _menu(self, e):
+        if self.on_menu:
+            self.on_menu(e)
+        return "break"
 
     def draw(self):
         c, w, h = self.c, self.w, self.H
@@ -1026,7 +1051,57 @@ def _path(width, *points):
 
 
 # drawn on a 100 x 100 disc
+def _thin(*points):
+    return _path(5, *points)
+
+
 ICON_STROKES = {
+    "cut": [("ring", 30, 70, 10, 5), ("ring", 70, 70, 10, 5)]
+           + _thin((36, 62), (68, 20)) + _thin((64, 62), (32, 20)),
+    "copy": _thin((36, 36), (80, 36), (80, 80), (36, 80), (36, 36))
+            + _thin((36, 64), (20, 64), (20, 20), (64, 20), (64, 36)),
+    "paste": _thin((36, 24), (24, 24), (24, 82), (76, 82), (76, 24), (64, 24))
+             + _thin((37, 18), (63, 18), (63, 31), (37, 31), (37, 18)),
+    "replace": _thin((20, 34), (76, 34), (64, 22)) + _thin((76, 34), (64, 46))
+               + _thin((80, 66), (24, 66), (36, 54))
+               + _thin((24, 66), (36, 78)),
+    "zoomout": [("ring", 43, 43, 22, 5)] + _thin((59, 59), (80, 80))
+               + _thin((33, 43), (53, 43)),
+    "zoomin": [("ring", 43, 43, 22, 5)] + _thin((59, 59), (80, 80))
+              + _thin((33, 43), (53, 43)) + _thin((43, 33), (43, 53)),
+    "beautify": _thin((36, 20), (27, 24), (27, 44), (19, 50), (27, 56),
+                      (27, 76), (36, 80))
+                + _thin((64, 20), (73, 24), (73, 44), (81, 50), (73, 56),
+                        (73, 76), (64, 80)),
+    "clock": [("ring", 50, 50, 29, 5)] + _thin((50, 32), (50, 50), (63, 58)),
+    "folders": _thin((14, 34), (26, 34), (32, 41), (46, 41), (46, 68),
+                     (14, 68), (14, 34))
+               + _thin((54, 34), (66, 34), (72, 41), (86, 41), (86, 68),
+                       (54, 68), (54, 34)),
+    "theme": [("ring", 50, 50, 28, 5)]
+             + [("line", x, 26, x, 74, 6) for x in (54, 60, 66)],
+    "spark": _thin((42, 18), (50, 44), (76, 52), (50, 60), (42, 86), (34, 60),
+                   (10, 52), (34, 44), (42, 18))
+             + _thin((76, 14), (76, 34)) + _thin((66, 24), (86, 24)),
+    "new": _thin((50, 22), (50, 78)) + _thin((22, 50), (78, 50)),
+    "open": _thin((20, 28), (40, 28), (48, 38), (80, 38), (80, 74), (20, 74),
+                  (20, 28)),
+    "save": _thin((50, 18), (50, 58)) + _thin((36, 45), (50, 59), (64, 45))
+            + _thin((20, 62), (20, 78), (80, 78), (80, 62)),
+    "undo": _thin((38, 24), (22, 40), (38, 56))
+            + _thin((22, 40), (60, 40), (73, 46), (78, 58), (73, 70), (60, 76),
+                    (42, 76)),
+    "redo": _thin((62, 24), (78, 40), (62, 56))
+            + _thin((78, 40), (40, 40), (27, 46), (22, 58), (27, 70), (40, 76),
+                    (58, 76)),
+    "find": [("ring", 43, 43, 22, 5)] + _thin((59, 59), (80, 80)),
+    "compare": _thin((18, 22), (41, 22), (41, 78), (18, 78), (18, 22))
+               + _thin((59, 22), (82, 22), (82, 78), (59, 78), (59, 22)),
+    "wrap": _thin((18, 28), (82, 28))
+            + _thin((18, 50), (70, 50), (81, 55), (81, 67), (70, 72), (50, 72))
+            + _thin((59, 63), (50, 72), (59, 81)) + _thin((18, 72), (32, 72)),
+    "smart": [("ring", 41, 56, 21, 5)] + _thin((56, 71), (74, 86))
+             + _thin((73, 12), (73, 42)) + _thin((58, 27), (88, 27)),
     "search": [("ring", 44, 42, 16, 6)] + _path(7, (56, 54), (73, 71))
               + _path(3, (73, 22), (73, 36)) + _path(3, (66, 29), (80, 29)),
     "history": [("ring", 50, 50, 26, 6)]

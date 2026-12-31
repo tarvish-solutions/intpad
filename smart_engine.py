@@ -12,6 +12,7 @@ Keyword ranking plus a small offline meaning model (intpad_meaning):
   * extractive answers (best lines) and refine suggestions
 Everything runs locally and offline.
 """
+import zlib
 import difflib
 import json
 import math
@@ -385,7 +386,8 @@ class SmartIndex:
                     "DELETE FROM files; DELETE FROM terms; "
                     "DELETE FROM vectors;")
             existing = {r[1]: (r[0], r[2], r[3]) for r in conn.execute(
-                "SELECT id, path, mtime, size FROM files")}
+                "SELECT id, path, mtime, size FROM files "
+                "WHERE path NOT LIKE 'tab:%'")}
             seen, scanned, changed = set(), 0, 0
             for root in folders:
                 if not os.path.isdir(root):
@@ -456,6 +458,55 @@ class SmartIndex:
             return False
         text = decode_text(raw)
         del raw
+        self._index_text(conn, fid, text)
+        return True
+
+    def paths(self):
+        conn = self._conn()
+        try:
+            return [r[0] for r in conn.execute("SELECT path FROM files")]
+        finally:
+            conn.close()
+
+    def sync_open(self, documents):
+        """Keep the text of open tabs searchable: {"tab:1": (title, text)}."""
+        conn = self._conn()
+        try:
+            existing = {r[1]: (r[0], r[2]) for r in conn.execute(
+                "SELECT id, path, size FROM files WHERE path LIKE 'tab:%'")}
+            changed = False
+            for key, (fid, _size) in existing.items():
+                if key not in documents:
+                    self._delete_file(conn, fid)
+                    changed = True
+            for key, (title, text) in documents.items():
+                mark = zlib.crc32(
+                    f"{title}\n{text}".encode("utf-8", "replace"))
+                old = existing.get(key)
+                if old and old[1] == mark:
+                    continue
+                if old:
+                    self._delete_file(conn, old[0])
+                words = " ".join(s for _, ss in split_tokens(
+                    Path(title).stem.replace("-", " ")) for s in ss)
+                fid = conn.execute(
+                    "INSERT INTO files(path, mtime, size, title) "
+                    "VALUES(?,?,?,?)", (key, time.time(), mark, words)
+                ).lastrowid
+                self._index_text(conn, fid, text)
+                changed = True
+            conn.commit()
+            if changed:
+                self._add_vectors(conn, None, None, 0, 0)
+                self._finish_stats(conn)
+                conn.commit()
+        finally:
+            conn.close()
+        if changed:
+            self._surf.clear()
+            self._load_stats()
+
+    def _index_text(self, conn, fid, text):
         surf, rows = {}, []
         for body, start in _chunk(text):
             seq = []
@@ -478,7 +529,6 @@ class SmartIndex:
         if rows:
             conn.executemany("INSERT OR REPLACE INTO postings VALUES(?,?,?)", rows)
         conn.executemany("INSERT OR IGNORE INTO terms VALUES(?,?)", surf.items())
-        return True
 
     def _add_vectors(self, conn, progress, cancel, scanned, changed):
         """Give every passage that has none its meaning vector."""

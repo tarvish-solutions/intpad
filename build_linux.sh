@@ -13,7 +13,7 @@ python3 -c "import tkinter" 2>/dev/null || {
 echo "==> Preparing Python environment"
 python3 -m venv .venv
 source .venv/bin/activate
-pip install --upgrade pip pyinstaller pillow
+pip install --upgrade pip pyinstaller pillow tkinterdnd2
 
 echo "==> Generating icons"
 python make_icon.py
@@ -24,6 +24,7 @@ pyinstaller --noconfirm --clean --windowed \
   --add-data "assets/icon.png:assets" \
   --add-data "assets/logo.png:assets" \
   --add-data "assets/meaning.bin:assets" \
+  --collect-all tkinterdnd2 \
   smart_notepad.py
 
 echo "==> Packaging"
