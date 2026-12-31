@@ -1,5 +1,7 @@
 # IntPad++ — Notepad++ style editor with smart search
 
+[![Buy me a coffee](https://img.shields.io/badge/%E2%98%95%20Buy%20me%20a%20coffee-5f7fff?style=for-the-badge)](https://buymeacoffee.com/vikaskonaparthi)
+
 A fast, cross-platform text and code editor for **Windows and macOS** with a
 familiar **Notepad++-style layout**: menu bar, toolbar, document tabs, line
 numbers, syntax highlighting and a full status bar. On top of that, IntPad++ has a
