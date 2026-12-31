@@ -285,14 +285,23 @@ class PillButton(tk.Canvas):
             left = (w - size - gap - font.measure(self.text)) / 2
             fill = face[0] if face else bg
             k = size / 66                 # the strokes live on a 100 x 100 disc
-            strokes = [(s[0], *((v - 50) * k + size / 2 for v in s[1:3]),
+            # Some drawings reach past the icon's width; the picture is made
+            # big enough to hold all of it, without moving the words.
+            reach = max(
+                (max(abs(s[1] - 50), abs(s[2] - 50)) + s[3] if s[0] == "ring"
+                 else max(abs(v - 50) for v in s[1:5])) * k
+                for s in ICON_STROKES[self.icon])
+            box = min(h, max(size, int(2 * reach + 4)))
+            box += (box - size) % 2     # keep it centred on whole pixels
+            mid = box / 2
+            strokes = [(s[0], *((v - 50) * k + mid for v in s[1:3]),
                         *([s[3] * k, max(1.3, s[4] * k)] if s[0] == "ring" else
-                          [(s[3] - 50) * k + size / 2,
-                           (s[4] - 50) * k + size / 2, max(1.3, s[5] * k)]))
+                          [(s[3] - 50) * k + mid,
+                           (s[4] - 50) * k + mid, max(1.3, s[5] * k)]))
                        for s in ICON_STROKES[self.icon]]
-            self._glyph = smooth_icon(self, size, fill, fill, fg, strokes)
-            self.create_image(left, (h - size) // 2, image=self._glyph,
-                              anchor="nw")
+            self._glyph = smooth_icon(self, box, fill, fill, fg, strokes)
+            self.create_image(left + (size - box) // 2, (h - box) // 2,
+                              image=self._glyph, anchor="nw")
             x = left + size + gap + font.measure(self.text) / 2
         self.create_text(x, y, text=self.text, fill=fg, font=font,
                          anchor=self._anchor)

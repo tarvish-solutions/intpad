@@ -2066,20 +2066,10 @@ class IntPadApp(InsightFeatures, MenuFeatures, LanguageFeatures, CustomFeatures,
                                                           pady=(16, 6))
             wrap = tk.Frame(f, bg=c["panel"])
             wrap.pack(fill=tk.X)
-            x = 0
-            row = tk.Frame(wrap, bg=c["panel"])
-            row.pack(anchor="w", pady=2)
-            for word in topics:
-                chip = PillButton(
-                    row, word, lambda w=word: self._fill_query(w, True),
-                    (self.ui_font, 10), c, "soft", "panel", padx=10, pady=3)
-                width = chip.winfo_reqwidth()
-                if x + width > 320:
-                    row = tk.Frame(wrap, bg=c["panel"])
-                    row.pack(anchor="w", pady=2)
-                    x = 0
-                chip.pack(side=tk.LEFT, padx=(0, 6))
-                x += width + 6
+            self._flow(wrap, [PillButton(
+                wrap, word, lambda w=word: self._fill_query(w, True),
+                (self.ui_font, 10), c, "soft", "panel", padx=10, pady=3)
+                for word in topics])
         elif not none_mode:
             tk.Label(f, text="Add a folder of notes (File \u25b8 Add Folder to "
                               "Library) and your topics will appear here.",
@@ -3532,26 +3522,30 @@ class IntPadApp(InsightFeatures, MenuFeatures, LanguageFeatures, CustomFeatures,
         tk.Label(self.smart_chips, text="Add to search", bg=c["panel"],
                  fg=c["muted"], font=(self.ui_font, 9), anchor="w"
                  ).pack(fill=tk.X, padx=14)
-        room = max(220, self.smart_chips.winfo_width() - 28)
-        row, used = None, 0
-        for word in chips:
-            if row is None:
-                row = tk.Frame(self.smart_chips, bg=c["panel"])
-                row.pack(anchor="w", padx=14, pady=(3, 0))
-            chip = PillButton(row, word, lambda w=word: self._refine_with(w),
-                              (self.ui_font, 9), c, "soft", "panel",
-                              padx=8, pady=2)
-            width = chip.winfo_reqwidth() + 6
-            if used and used + width > room:
-                chip.destroy()
-                row = tk.Frame(self.smart_chips, bg=c["panel"])
-                row.pack(anchor="w", padx=14, pady=(3, 0))
-                chip = PillButton(
-                    row, word, lambda w=word: self._refine_with(w),
-                    (self.ui_font, 9), c, "soft", "panel", padx=8, pady=2)
-                used = 0
-            chip.pack(side=tk.LEFT, padx=(0, 6))
-            used += width
+        wrap = tk.Frame(self.smart_chips, bg=c["panel"])
+        wrap.pack(fill=tk.X, padx=14, pady=(3, 0))
+        self._flow(wrap, [PillButton(
+            wrap, word, lambda w=word: self._refine_with(w),
+            (self.ui_font, 9), c, "soft", "panel", padx=8, pady=2)
+            for word in chips])
+
+    def _flow(self, wrap, chips, gap=6):
+        """Lay buttons left to right; one that does not fit starts a line."""
+        def arrange(event=None):
+            room = event.width if event else wrap.winfo_width()
+            if room <= 1:               # not on screen yet
+                return
+            x = y = tallest = 0
+            for chip in chips:
+                w, h = chip.winfo_reqwidth(), chip.winfo_reqheight()
+                if x and x + w > room:
+                    x, y, tallest = 0, y + tallest + 4, 0
+                chip.place(x=x, y=y)
+                x += w + gap
+                tallest = max(tallest, h)
+            wrap.configure(height=y + tallest)
+        wrap.bind("<Configure>", arrange)
+        arrange()
 
     def _refine_with(self, word):
         base = self.smart_var.get().strip()

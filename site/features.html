@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IntPad++ – all features</title>
+<link rel="icon" href="icon.png?v=2">
+<meta name="description" content="Every IntPad++ feature explained in plain words, with where to find it.">
+<style>
+:root{--bg:#fbfbfd;--card:#fff;--text:#1d1d1f;--muted:#6e6e73;--line:#e5e5ea;--accent:#5b5bd6;--accent-t:#fff;--soft:#efeffc}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--text:#f5f5f7;--muted:#98989d;--line:#2c2c2e;--accent:#6e6ee8;--soft:#1d1d3b}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Ubuntu,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:980px;margin:0 auto;padding:0 24px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:22px 0;font-weight:600}
+nav a{color:var(--muted);text-decoration:none;font-weight:500;font-size:15px}
+.hero{text-align:center;padding:56px 0 36px}
+.logo{display:block;width:96px;height:96px;margin:0 auto 22px}
+h1{font-size:clamp(40px,7vw,64px);line-height:1.05;letter-spacing:-.03em;margin:0 0 14px}
+.sub{color:var(--muted);font-size:clamp(18px,2.4vw,22px);max-width:640px;margin:0 auto 30px}
+.btn{display:inline-block;background:var(--accent);color:var(--accent-t);text-decoration:none;font-weight:600;padding:14px 28px;border-radius:980px;font-size:17px;transition:transform .15s,opacity .15s}
+.btn:hover{transform:translateY(-1px);opacity:.92}
+.btn.off{background:var(--line);color:var(--muted);pointer-events:none}
+.small{color:var(--muted);font-size:14px;margin-top:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;margin:34px 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px;display:flex;flex-direction:column;gap:6px;text-align:center}
+.card.me{border-color:var(--accent);box-shadow:0 0 0 3px var(--soft)}
+.card h3{margin:0;font-size:22px}.card p{margin:0;color:var(--muted);font-size:15px}
+.card .btn{margin-top:14px;text-align:center;padding:12px 18px;font-size:16px}
+.card p.count{text-align:center;font-size:13px;margin-top:6px}
+.badge{align-self:center;font-size:12px;font-weight:600;background:var(--soft);color:var(--accent);padding:3px 10px;border-radius:980px}
+h2{font-size:34px;letter-spacing:-.02em;margin:70px 0 22px;text-align:center}
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.feat div{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px}
+.feat b{display:block;font-size:19px;margin-bottom:6px}.feat span{color:var(--muted);font-size:15px}
+details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 20px;margin:10px 0}
+summary{cursor:pointer;font-weight:600}
+code{font:14px ui-monospace,Menlo,Consolas,monospace;background:var(--soft);padding:2px 6px;border-radius:6px}
+pre{background:var(--soft);padding:12px 14px;border-radius:12px;overflow:auto;font-size:13.5px}
+.news{max-width:640px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 24px}
+.news ul{margin:8px 0 0;padding-left:20px;color:var(--muted);font-size:15px}
+.card h3{display:flex;align-items:center;justify-content:center;gap:10px}.os{width:26px;height:26px;fill:currentColor;flex:none}
+.glimpse{margin:56px 0 0;text-align:center}.glimpse img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.10)}
+.cmd{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--soft);padding:8px 8px 8px 14px;border-radius:12px;margin:10px 0}
+.cmd code{background:none;padding:0;overflow:auto;white-space:nowrap}
+.copy{flex:none;display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--muted);cursor:pointer}
+.copy:hover{color:var(--text)}.copy svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.all{columns:3 260px;column-gap:18px}.all div{break-inside:avoid;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 24px;margin:0 0 18px}
+.all h3{margin:0 0 8px;font-size:18px}.all ul{margin:0;padding-left:18px;color:var(--muted);font-size:15px}.all li{margin:4px 0}
+@media (max-width:560px){nav{flex-direction:column;gap:8px}}
+.quote{max-width:640px;margin:70px auto 0;text-align:center;font-size:clamp(22px,3vw,28px);line-height:1.35;letter-spacing:-.01em}
+.quote+footer{padding-top:34px}
+footer{text-align:center;color:var(--muted);font-size:14px;padding:70px 0 46px}
+.lead{text-align:center;padding:36px 0 8px}.lead h1{font-size:clamp(34px,6vw,52px)}
+.toc{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}.toc a{border:1px solid var(--line);background:var(--card);border-radius:980px;padding:8px 16px;color:var(--text);text-decoration:none;font-size:15px}
+.group{scroll-margin-top:20px}.group h2{margin:56px 0 6px}.group>p{text-align:center;color:var(--muted);margin:0 auto 22px;max-width:640px}
+.feat h3{margin:0 0 6px;font-size:18px}.feat p{margin:0;color:var(--muted);font-size:15px}.feat small{display:block;margin-top:10px;font-size:13px;color:var(--accent);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav><a href="./" style="color:var(--text);font-size:17px;font-weight:600">IntPad++</a><span><a href="./" style="margin-right:18px">Home</a><a href="./#download">Download</a></span></nav>
+  <header class="lead">
+    <h1>Everything it can do</h1>
+    <p class="sub">Each feature in plain words, and where to find it. On a Mac, use Cmd where you see Ctrl.</p>
+    <div class="toc"><a href="#search">Search</a><a href="#smart">Smart Tools</a><a href="#compare">Compare and merge</a><a href="#edit">Editing</a><a href="#files">Files and safety</a><a href="#view">View and make it yours</a></div>
+  </header>
+  <section class="group" id="search">
+    <h2>Search</h2>
+    <p>Find things even when you don’t remember the exact words.</p>
+    <div class="feat">
+      <div><h3>Smart Search</h3><p>Ask a question in everyday words, such as “restart a worker”. It also finds lines that say the same thing differently, like “reboot”.</p><small>Smart Search button, or Ctrl+Shift+F</small></div>
+      <div><h3>Typos and dates</h3><p>A small spelling mistake still finds the right line, and you can ask for things like “notes from last week”.</p><small>Type it in Smart Search</small></div>
+      <div><h3>Unsaved tabs too</h3><p>Text you haven’t saved yet is searched along with your saved notes.</p><small>Nothing to set up</small></div>
+      <div><h3>Your own folders</h3><p>Add the folders where you keep notes, and Smart Search looks through them.</p><small>Search &gt; Add Folder to Library</small></div>
+      <div><h3>Find and replace</h3><p>Look for a word in the current file, change one or all of them, or list every match.</p><small>Ctrl+F to find, Ctrl+H to replace (Cmd+Option+F on Mac)</small></div>
+      <div><h3>Find as you type</h3><p>The view jumps to the match while you are still typing it.</p><small>Ctrl+Alt+I</small></div>
+      <div><h3>Find in files</h3><p>Search for text across a whole folder.</p><small>Ctrl+Alt+F</small></div>
+      <div><h3>Bookmarks</h3><p>Mark lines, jump between them, then copy, cut or delete just those lines.</p><small>Ctrl+F2 to mark, F2 for the next one</small></div>
+      <div><h3>Jump around</h3><p>Go straight to a line number, or pick a function from a list.</p><small>Ctrl+G and F4</small></div>
+    </div>
+  </section>
+  <section class="group" id="smart">
+    <h2>Smart Tools</h2>
+    <p>Small helpers that run on your computer. They pick and group your own lines; they never write new text or change your file.</p>
+    <div class="feat">
+      <div><h3>Ask This File</h3><p>Ask a question and see the lines of the open file that best answer it.</p><small>Smart Tools &gt; Ask This File</small></div>
+      <div><h3>Key Points</h3><p>Pulls out the lines that best sum up the file.</p><small>Smart Tools &gt; Key Points</small></div>
+      <div><h3>Group by Topic</h3><p>Puts lines about the same thing together so you can read them as a set.</p><small>Smart Tools &gt; Group by Topic</small></div>
+      <div><h3>Find Similar Lines</h3><p>Spots lines that repeat or almost repeat each other.</p><small>Smart Tools &gt; Find Similar Lines</small></div>
+      <div><h3>Suggest a File Name</h3><p>Offers a name based on what you wrote.</p><small>Smart Tools &gt; Suggest a File Name</small></div>
+    </div>
+  </section>
+  <section class="group" id="compare">
+    <h2>Compare and merge</h2>
+    <p>See what changed between two things and bring the changes across.</p>
+    <div class="feat">
+      <div><h3>Compare two texts</h3><p>Paste or open two texts. Changed lines and characters are highlighted, and both sides scroll together.</p><small>Compare button</small></div>
+      <div><h3>Copy across</h3><p>An arrow beside each line copies just that line to the other side. You can also copy a whole change.</p><small>In the compare window</small></div>
+      <div><h3>Choose what counts</h3><p>Ignore spaces, capital letters or text you describe, and line up lines yourself when needed.</p><small>In the compare window</small></div>
+      <div><h3>Folders and archives</h3><p>See which files differ between two folders, ZIP or TAR files, then copy or sync them.</p><small>Search &gt; Compare Folders or Archives</small></div>
+      <div><h3>More than plain text</h3><p>Compare the text of Word, Excel, PowerPoint, OpenDocument and PDF files, tables, raw bytes, pictures, MP3 tags and program versions. PDF reading is basic.</p><small>Search &gt; Compare Files</small></div>
+      <div><h3>3-way merge</h3><p>Combine two people’s changes to the same original, for one file or a folder.</p><small>Search &gt; 3-Way Merge</small></div>
+      <div><h3>Reports and saved setups</h3><p>Save the result as a web page, table or patch file, and keep comparisons you run often.</p><small>In the compare window</small></div>
+    </div>
+  </section>
+  <section class="group" id="edit">
+    <h2>Editing</h2>
+    <p>Everyday writing and heavier text work.</p>
+    <div class="feat">
+      <div><h3>Multiple cursors</h3><p>Type in several places at once.</p><small>Ctrl+click, or Ctrl+Alt+D for the next match</small></div>
+      <div><h3>Column editing</h3><p>Select a block down several lines, or fill it with numbers.</p><small>Alt+drag, and Alt+C</small></div>
+      <div><h3>Macros</h3><p>Record a set of steps once and replay it as often as you like.</p><small>Ctrl+Shift+R to record, Ctrl+Shift+P to play</small></div>
+      <div><h3>Tidy up lines</h3><p>Sort, join, move, trim, and remove empty or repeated lines.</p><small>Edit &gt; Line Operations</small></div>
+      <div><h3>Convert text</h3><p>Change upper and lower case, or convert to and from Base64, web addresses and hex.</p><small>Edit &gt; Convert Case and Convert Selection</small></div>
+      <div><h3>JSON and XML</h3><p>Turns a cramped block into neat, readable lines.</p><small>Edit &gt; Beautify JSON / XML</small></div>
+      <div><h3>Typing help</h3><p>Word completion, matching brackets and quotes, spell check, comments on and off, and the date in one key.</p><small>Ctrl+Space, Ctrl+/ and F5</small></div>
+      <div><h3>Checksums</h3><p>Get the MD5, SHA-1 or SHA-256 value of your text.</p><small>Edit &gt; Checksum</small></div>
+    </div>
+  </section>
+  <section class="group" id="files">
+    <h2>Files and safety</h2>
+    <p>Your work stays on your computer and is hard to lose.</p>
+    <div class="feat">
+      <div><h3>Unsaved tabs come back</h3><p>Close the app and your open tabs return next time, saved or not.</p><small>Automatic</small></div>
+      <div><h3>Version history</h3><p>Each save keeps the version it replaces: the last 3 by default, up to 10. Compare them and restore one.</p><small>File &gt; Version History</small></div>
+      <div><h3>Very large files</h3><p>Files over 30 MB, even 10 GB and more, open quickly in a read-only view you can search.</p><small>Just open the file</small></div>
+      <div><h3>Easy opening</h3><p>Drag files onto the window, reopen a tab you closed, or double-click empty tab space for a new one.</p><small>Ctrl+Shift+T reopens a tab</small></div>
+      <div><h3>Encodings and line endings</h3><p>Read and save UTF-8, UTF-16, many older encodings, and Windows, Unix or Mac line endings.</p><small>Encoding menu</small></div>
+      <div><h3>Watch, lock and print</h3><p>Follow a file that keeps changing, make it read-only, or print it.</p><small>File menu</small></div>
+      <div><h3>Protect secrets</h3><p>Things that look like passwords or keys are underlined, and can be hidden while you share your screen.</p><small>View &gt; Hide Secrets on Screen</small></div>
+      <div><h3>Private</h3><p>No account and no tracking. Search and Smart Tools work offline.</p><small>Always on</small></div>
+    </div>
+  </section>
+  <section class="group" id="view">
+    <h2>View and make it yours</h2>
+    <p>Set the app up the way you like to work.</p>
+    <div class="feat">
+      <div><h3>Code colours</h3><p>Highlighting for more than 70 languages, and you can define your own.</p><small>Language menu</small></div>
+      <div><h3>Markdown</h3><p>See the code, the finished page, or both side by side.</p><small>View menu</small></div>
+      <div><h3>Split view and folding</h3><p>Work on two views at once, and fold away parts you don’t need.</p><small>View menu</small></div>
+      <div><h3>Helpful panels</h3><p>Document map, project files, clipboard history, characters, open documents and a hex view.</p><small>View menu</small></div>
+      <div><h3>Look and feel</h3><p>Light or dark, word wrap, zoom, full screen and always on top.</p><small>View menu</small></div>
+      <div><h3>Your colours and keys</h3><p>Change colours, fonts and keyboard shortcuts.</p><small>Settings menu</small></div>
+      <div><h3>Plugins</h3><p>Add your own features written in Python.</p><small>Plugins menu</small></div>
+    </div>
+  </section>
+
+  <p style="text-align:center;margin-top:56px"><a class="btn" href="./#download">Download IntPad++</a></p>
+  <footer><a href="https://www.linkedin.com/in/vikaskonaparthi/" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">Crafted by Vikas</a><br>IntPad++</footer>
+</div>
+</body>
+</html>
