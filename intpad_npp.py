@@ -11,7 +11,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog
 
-from intpad_ui import PillButton, messagebox, place_dialog
+from intpad_ui import PillButton, messagebox, place_dialog, replace_text
 from intpad_widgets import Check, entry
 
 ENCODINGS = (("UTF-8", "utf-8"), ("UTF-8 with BOM", "utf-8-sig"),
@@ -294,8 +294,8 @@ class NppFeatures:
             messagebox.showerror("Reopen failed", str(exc))
             return
         pane.encoding = code
-        pane.text.delete("1.0", "end")
-        pane.text.insert("1.0", text.lstrip("\ufeff").replace("\r\n", "\n"))
+        replace_text(pane.text, "1.0", "end",
+                     text.lstrip("\ufeff").replace("\r\n", "\n"))
         pane.text.edit_modified(False)
         pane.dirty = False
         self.refresh_tabs()

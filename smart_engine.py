@@ -468,11 +468,11 @@ class SmartIndex:
         finally:
             conn.close()
 
-    def embed_open(self):
+    def embed_open(self, pause=0.0005):
         """Add the meaning vectors sync_open was told to leave for later."""
         conn = self._conn()
         try:
-            self._add_vectors(conn, None, None, 0, 0)
+            self._add_vectors(conn, None, None, 0, 0, pause)
             conn.commit()
         finally:
             conn.close()
@@ -541,7 +541,8 @@ class SmartIndex:
             conn.executemany("INSERT OR REPLACE INTO postings VALUES(?,?,?)", rows)
         conn.executemany("INSERT OR IGNORE INTO terms VALUES(?,?)", surf.items())
 
-    def _add_vectors(self, conn, progress, cancel, scanned, changed):
+    def _add_vectors(self, conn, progress, cancel, scanned, changed,
+                     pause=0.0):
         """Give every passage that has none its meaning vector."""
         model = intpad_meaning.load()
         while model:
@@ -552,9 +553,13 @@ class SmartIndex:
             ).fetchall()
             if not batch:
                 return
-            conn.executemany("INSERT OR REPLACE INTO vectors VALUES(?,?)", [
-                (cid, model.pack(f"{title}\n{text}"))
-                for cid, text, title in batch])
+            rows = []
+            for cid, text, title in batch:
+                rows.append((cid, model.pack(f"{title}\n{text}")))
+                if pause:           # in the background: let the window work
+                    time.sleep(pause)
+            conn.executemany("INSERT OR REPLACE INTO vectors VALUES(?,?)",
+                             rows)
             conn.commit()
             if cancel and cancel():
                 raise InterruptedError

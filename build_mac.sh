@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP_VERSION="1.0.15"
+APP_VERSION="1.0.16"
 DMG_NAME="IntPad++-${APP_VERSION}.dmg"
 
 echo "==> Preparing Python environment"
@@ -36,6 +36,15 @@ pyinstaller --noconfirm --clean --windowed \
   -c "Add :CFBundleDocumentTypes:0:LSItemContentTypes:0 string public.data" \
   -c "Add :CFBundleDocumentTypes:0:LSItemContentTypes:1 string public.text" \
   "dist/IntPad++.app/Contents/Info.plist"
+
+# Finder's Get Info shows this; PyInstaller leaves it at 0.0.0
+VERSION=$(sed -n 's/^APP_VERSION = "\(.*\)".*/\1/p' smart_notepad.py)
+for key in CFBundleShortVersionString CFBundleVersion; do
+  /usr/libexec/PlistBuddy -c "Set :$key $VERSION" \
+    "dist/IntPad++.app/Contents/Info.plist" 2>/dev/null ||
+  /usr/libexec/PlistBuddy -c "Add :$key string $VERSION" \
+    "dist/IntPad++.app/Contents/Info.plist"
+done
 if [ -n "${INTPAD_SIGN_ID:-}" ]; then
   echo "==> Signing with Developer ID (hardened runtime)"
   codesign --force --deep --options runtime --timestamp \
@@ -56,10 +65,10 @@ fi
 #
 # After creating the DMG, notarize and staple it:
 #
-#   xcrun notarytool submit "dist/IntPad++-1.0.15.dmg" \
+#   xcrun notarytool submit "dist/IntPad++-1.0.16.dmg" \
 #     --apple-id "you@example.com" --team-id "TEAMID" \
 #     --password "app-specific-password" --wait
-#   xcrun stapler staple "dist/IntPad++-1.0.15.dmg"
+#   xcrun stapler staple "dist/IntPad++-1.0.16.dmg"
 # ---------------------------------------------------------------------------
 
 echo "==> Building DMG"

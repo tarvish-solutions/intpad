@@ -1,3 +1,8 @@
+## 1.0.16
+- One Undo now brings your text back after Replace All.
+- Undo and redo are fixed for files with very long lines.
+- Smart Search, big Markdown files and many tabs lag much less.
+
 ## 1.0.15
 - Files with very long lines now scroll and edit without the long waits.
 - Huge files stay quick when you switch between tabs.

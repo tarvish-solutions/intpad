@@ -8,7 +8,7 @@ import sys
 import time
 import tkinter as tk
 from pathlib import Path
-from intpad_ui import messagebox
+from intpad_ui import messagebox, replace_text
 
 PAIRS = {"(": ")", "[": "]", "{": "}"}
 CLOSERS = {v: k for k, v in PAIRS.items()}
@@ -303,8 +303,7 @@ class EditFeatures:
             messagebox.showerror("Reload failed", str(exc))
             return
         row = pane.text.index("insert")
-        pane.text.delete("1.0", "end")
-        pane.text.insert("1.0", text)
+        replace_text(pane.text, "1.0", "end", text)
         pane.text.mark_set("insert", row)
         pane.text.see(row)
         pane.text.edit_modified(False)

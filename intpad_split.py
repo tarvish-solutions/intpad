@@ -95,8 +95,8 @@ class SplitFeatures:
                            relheight=1 if side or not self.split_mode
                            else ratio, height=-top)
                 continue
-            if getattr(getattr(pane, "text", None), "soft", False):
-                pane.place_forget()     # too costly to keep laid out, hidden
+            if not getattr(pane, "large", False):
+                pane.place_forget()     # a hidden tab costs nothing this way
                 continue
             info = pane.place_info()
             if not info or info.get("relwidth"):

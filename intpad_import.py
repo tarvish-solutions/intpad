@@ -220,29 +220,43 @@ class ImportFeatures:
         return found
 
     def import_tabs(self, tabs):
-        """Open the given tabs. Returns how many were opened."""
+        """Open the given tabs. Returns how many were added."""
+        # notes already here; each one stands for one earlier copy, so that
+        # two different notes with the same text both come across
+        here = [p.get_text() for p in self.docs if p.doc.path is None]
+
+        def brought(text):
+            if text in here:
+                here.remove(text)
+                return True
+            return False
+
+        def is_open(path):
+            return any(p.doc.path and os.path.exists(p.doc.path)
+                       and os.path.samefile(p.doc.path, path)
+                       for p in self.docs)
+
         count = 0
         for tab in tabs:
             if tab["path"]:
+                was_open = is_open(tab["path"])
                 self.open_path(tab["path"])
                 pane = self.active
                 if pane.doc.path is None or not os.path.samefile(
                         pane.doc.path, tab["path"]):
                     continue
+                count += not was_open
                 text = tab["text"]
-                if text is not None and text != pane.get_text() and not any(
-                        p.doc.path is None and p.get_text() == text
-                        for p in self.docs):
+                if (text is not None and text != pane.get_text()
+                        and not brought(text)):
                     self.new_tab(text=text,
                                  title=f"{tab['title']} (unsaved changes)")
                     self.active.doc.dirty = True
-            else:
-                if any(p.doc.path is None and p.get_text() == tab["text"]
-                       for p in self.docs):
-                    continue            # brought over before
+                    count += 1
+            elif not brought(tab["text"]):
                 self.new_tab(text=tab["text"], title=tab["title"])
                 self.active.doc.dirty = True
-            count += 1
+                count += 1
         self.refresh_tabs()
         return count
 

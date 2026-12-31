@@ -33,7 +33,8 @@ from smart_engine import SmartIndex
 from intpad_npp import NppFeatures, detect_encoding, encoding_name
 from intpad_ui import (messagebox, surface, button_look,
                        PillButton, HistoryDialog, SegControl, RoundedField, round_rect,
-                      FillDialog, SlimScrollbar, TabPill, HAND, WelcomeWindow)
+                      FillDialog, SlimScrollbar, TabPill, HAND, WelcomeWindow,
+                      replace_text)
 from intpad_versions import VersionStore
 from intpad_edit import EditFeatures
 from intpad_macro import MacroFeatures
@@ -69,7 +70,7 @@ import tkinter.font as tkfont
 from tkinter import filedialog, ttk
 
 APP_NAME = "IntPad++"
-APP_VERSION = "1.0.15"
+APP_VERSION = "1.0.16"
 APP_TAGLINE = "IntPad++ - notes that understand what you mean"
 DEV_NAME = "Vikas"
 
@@ -1310,7 +1311,8 @@ class EditorPane(tk.Frame):
 
     def _on_focus(self, _event=None):
         # a late event from a tab already left must not switch back to it
-        if self.app.root.focus_lastfor() is self.text:
+        if (self.winfo_manager()        # a hidden tab cannot be typed in
+                and self.app.root.focus_lastfor() is self.text):
             self.app.set_active(self)
 
     # ---- gutter ----
@@ -3061,6 +3063,8 @@ class IntPadApp(ImportFeatures, EditMenuFeatures, ViewMenuFeatures, RunFeatures,
                 self.main_pane = pane
                 if not pane.place_info().get("relwidth"):
                     self.place_panes()
+                    # on screen before it is given the keyboard
+                    self.root.update_idletasks()
                 pane.lift()
             if self.split_view:
                 self.split_box.lift()
@@ -3517,15 +3521,19 @@ class IntPadApp(ImportFeatures, EditMenuFeatures, ViewMenuFeatures, RunFeatures,
 
     def _embed_later(self):
         running = getattr(self, "_embedding", None)
-        if running is not None and running.is_alive():
+        if running is not None and running.is_alive_or_waiting():
             return
         asked, failed = self.smart_var.get(), []
 
         def work():
+            before = sys.getswitchinterval()
+            sys.setswitchinterval(0.001)    # hand Python back to typing sooner
             try:
                 self.index.embed_open()
             except Exception as exc:        # word search still works
                 failed.append(exc)
+            finally:
+                sys.setswitchinterval(before)
 
         def wait():
             if thread.is_alive():
@@ -3537,8 +3545,13 @@ class IntPadApp(ImportFeatures, EditMenuFeatures, ViewMenuFeatures, RunFeatures,
                 self.run_smart_search()     # now ranked by meaning too
         self._embed_new = True
         thread = self._embedding = threading.Thread(target=work, daemon=True)
-        thread.start()
-        self.root.after(300, wait)
+
+        def begin():                # once the word results are on screen
+            thread.start()
+            self.root.after(300, wait)
+        thread.is_alive_or_waiting = lambda: (thread.ident is None
+                                              or thread.is_alive())
+        self.root.after(150, begin)
 
     def run_smart_search(self):
         query = self.smart_var.get().strip()
@@ -3919,8 +3932,7 @@ class IntPadApp(ImportFeatures, EditMenuFeatures, ViewMenuFeatures, RunFeatures,
             new = pat.sub(d.replace_var.get(), content)
         else:
             new = pat.sub(lambda m: d.replace_var.get(), content)
-        pane.text.delete("1.0", tk.END)
-        pane.text.insert("1.0", new)
+        replace_text(pane.text, "1.0", tk.END, new)
         pane.text.mark_set("insert", "1.0")
         d.set_status(f"Replaced {count} occurrence(s)")
         self.status(f"Replaced {count} occurrence(s)")
@@ -4099,12 +4111,9 @@ class IntPadApp(ImportFeatures, EditMenuFeatures, ViewMenuFeatures, RunFeatures,
         sel = pane.text.tag_ranges("sel")
         if sel:
             txt = pane.text.get(sel[0], sel[1])
-            pane.text.delete(sel[0], sel[1])
-            pane.text.insert(sel[0], func(txt))
+            replace_text(pane.text, sel[0], sel[1], func(txt))
         else:
-            content = pane.get_text()
-            pane.text.delete("1.0", tk.END)
-            pane.text.insert("1.0", func(content))
+            replace_text(pane.text, "1.0", tk.END, func(pane.get_text()))
 
     def set_eol(self, eol):
         if self.active is None:

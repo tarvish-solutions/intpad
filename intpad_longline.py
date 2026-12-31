@@ -18,6 +18,7 @@ namespace eval ::longline {
     variable brk "$mark\n"
     variable piece %PIECE%
     variable cache
+    variable replaying 0
 }
 # where the breaks are: {offsets in the real text} {widget lines they end}
 proc ::longline::breaks {orig} {
@@ -98,6 +99,13 @@ proc ::longline::call {orig args} {
     variable cache
     variable brk
     variable mark
+    variable replaying
+    # Tk undoes and redoes by calling the widget again: those steps are
+    # already exact, so they must go through untouched
+    if {$replaying} {
+        array unset cache
+        return [$orig {*}$args]
+    }
     set op [lindex $args 0]
     # which arguments are positions
     if {$op eq "insert"} {
@@ -135,8 +143,15 @@ proc ::longline::call {orig args} {
             return [call $orig insert $from {*}[lrange $args 3 end]]
         }
         edit {
-            if {[lindex $args 1] in {undo redo}} { array unset cache }
-            return [$orig {*}$args]
+            if {[lindex $args 1] ni {undo redo}} {
+                return [$orig {*}$args]
+            }
+            array unset cache
+            set replaying 1
+            set code [catch {$orig {*}$args} result options]
+            set replaying 0
+            array unset cache
+            return -options $options $result
         }
         default {
             return [$orig {*}$args]

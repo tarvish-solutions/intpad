@@ -418,9 +418,10 @@ class messagebox:
         spot = place_dialog(win, parent, (width, win.winfo_reqheight()))
         # stays above the app. Windows may move a box when this is set, so
         # it is put back afterwards
-        win.attributes("-topmost", True)
-        win.update_idletasks()
-        win.geometry(spot)
+        if sys.platform != "darwin":
+            win.attributes("-topmost", True)
+            win.update_idletasks()
+            win.geometry(spot)
         cls.open_box = win      # a click or a return to the app brings it up
 
         def forward(event=None):
@@ -635,9 +636,8 @@ class HistoryDialog:
             return
         app, pane = self.app, self.pane
         app.versions.snapshot(pane.path, pane.get_text())   # keep what we replace
-        pane.text.delete("1.0", tk.END)
-        pane.text.insert("1.0", old.rstrip("\n") if not old.endswith("\n\n")
-                         else old)
+        replace_text(pane.text, "1.0", tk.END,
+                     old.rstrip("\n") if not old.endswith("\n\n") else old)
         pane.dirty = True
         app.refresh_tabs()
         app.update_status()
@@ -978,6 +978,17 @@ class SlimScrollbar(tk.Canvas):
     def _release(self, _e):
         self._drag = None
         self.redraw()
+
+
+def replace_text(widget, start, end, new):
+    """Swap a stretch of text so that one Undo brings the old text back."""
+    was = widget.cget("autoseparators")
+    widget.configure(autoseparators=False)
+    widget.edit_separator()
+    widget.delete(start, end)
+    widget.insert(start, new)
+    widget.edit_separator()
+    widget.configure(autoseparators=was)
 
 
 UNSAVED_DOT = "#5f7fff"       # marks a tab with unsaved text

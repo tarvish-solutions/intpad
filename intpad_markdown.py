@@ -5,6 +5,7 @@ MarkdownFeatures is mixed into the main application class.
 """
 import re
 import tkinter as tk
+import time
 import webbrowser
 from tkinter import ttk
 
@@ -153,6 +154,7 @@ class MarkdownView(tk.Frame):
         self.text.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         self.text.configure(yscrollcommand=self.bar.set)
         self.links, self.urls = 0, {}
+        self._job = None
         self.text.tag_bind("link_area", "<Button-1>", self._open_link)
         self.text.tag_bind("link_area", "<Enter>", self._over_link)
         self.text.tag_bind("link_area", "<Motion>", self._over_link)
@@ -232,7 +234,18 @@ class MarkdownView(tk.Frame):
             if name.startswith("url"):
                 t.tag_delete(name)
         self.links, self.urls, previous = 0, {}, None
-        for kind, data in blocks(source):
+        if self._job:
+            self.after_cancel(self._job)
+            self._job = None
+        self._render_some(iter(blocks(source)), previous, position)
+
+    def _render_some(self, rest, previous, position):
+        """Add blocks for a moment, then let the window breathe."""
+        t = self.text
+        self._job = None
+        stop = time.monotonic() + 0.04
+        t.configure(state=tk.NORMAL)
+        for kind, data in rest:
             if previous and not (kind == previous and kind in ("item", "quote")):
                 t.insert("end", "\n")
             previous = kind
@@ -256,6 +269,11 @@ class MarkdownView(tk.Frame):
                 t.insert("end", "\u2500" * 40 + "\n", ("rule",))
             elif kind == "table":
                 self._table(data)
+            if time.monotonic() > stop:
+                t.configure(state=tk.DISABLED)
+                self._job = self.after(
+                    1, self._render_some, rest, previous, position)
+                return
         t.configure(state=tk.DISABLED)
         t.yview_moveto(position)
 
