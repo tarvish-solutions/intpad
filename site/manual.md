@@ -2,7 +2,7 @@
 
 IntPad++ is a free notepad for Windows, Mac and Linux that can find notes by what you meant. This manual lists what it does and where to find each feature.
 
-Shortcuts are written for Windows and Linux. On a Mac, use **Cmd** where you see **Ctrl**.
+Shortcuts are written for Windows and Linux. On a Mac, use **Cmd** where you see **Ctrl**, and **Option** where you see **Alt**. These keep the **Control** key: Control+Space, Control+F5, Control+Option+I, Control+Option+F and Control+Option+D. On Mac laptops, hold **Fn** for the F1 to F12 keys. If F11 shows the desktop, use the View menu for full screen.
 
 ![The main window](manual/main.png)
 
