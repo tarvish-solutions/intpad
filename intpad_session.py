@@ -94,6 +94,8 @@ class SessionFeatures:
                        "disk_time": pane.disk_time,
                        "cursor": pane.text.index("insert"),
                        "bookmarks": self._bookmark_lines(pane.text),
+                       "pinned": getattr(pane, "pinned", False),
+                       "color": getattr(pane, "tab_color", None),
                        "backup": None}
                 if unsaved:
                     tab["backup"] = self._backup(pane)
@@ -147,6 +149,7 @@ class SessionFeatures:
                                 + numbers) if opened else 0
         if opened:
             self.select_tab(active or opened[-1])
+            self.refresh_tabs()     # show pins and colours
         return bool(opened)
 
     def _restore_tab(self, tab):
@@ -183,5 +186,7 @@ class SessionFeatures:
         if tab.get("read_only") and not getattr(pane, "large", False):
             pane.read_only = True
             self._apply_read_only(pane)
+        pane.pinned = bool(tab.get("pinned"))
+        pane.tab_color = tab.get("color")
         pane.schedule_gutter()
         return pane

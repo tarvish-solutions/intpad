@@ -100,7 +100,7 @@ class MultiFeatures:
         self.status(f"{len(pane.multi)} cursors (Esc to finish)")
         return "break"
 
-    def add_next_match(self, everything=False):
+    def add_next_match(self, everything=False, case=True, whole=False):
         """Put a cursor on the next (or every) match of the selection."""
         pane = self.active
         if pane is None or getattr(pane, "read_only", False):
@@ -109,7 +109,11 @@ class MultiFeatures:
         word = self.selected_word(pane)
         if not word:
             return
-        found = list(re.finditer(re.escape(word), pane.get_text()))
+        pattern = re.escape(word)
+        if whole:
+            pattern = rf"(?<!\w){pattern}(?!\w)"
+        found = list(re.finditer(pattern, pane.get_text(),
+                                 0 if case else re.IGNORECASE))
         if not self.cursors(pane):
             picked = text.tag_ranges("sel")
             if picked:

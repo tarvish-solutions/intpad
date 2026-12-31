@@ -1,3 +1,8 @@
+## 1.0.13
+- Right-click a tab to pin it, colour it or close many, with a chance to save first.
+- New Run menu, plus many more Edit and View tools.
+- Sideways scrolling, pinned tabs and topic buttons behave better.
+
 ## 1.0.12
 - Unsaved tabs come back, huge files open, and you can drag files straight in.
 - Compare folders, documents and tables, and try the new Smart Tools.

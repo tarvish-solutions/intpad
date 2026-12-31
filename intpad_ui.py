@@ -907,6 +907,7 @@ class TabPill(tk.Canvas):
     """Rounded document tab (TextEdit-style): title, dirty dot, close on hover."""
 
     H = 30
+    color = None            # a stripe the user chose for this tab
 
     def __init__(self, parent, title, dirty, active, colors, font,
                  on_select, on_close, bg_key="panel_alt", on_menu=None,
@@ -1012,6 +1013,9 @@ class TabPill(tk.Canvas):
         self.c = colors
         self.configure(bg=colors[self.bg_key])
         self.draw()
+        if self.color:
+            self.create_line(12, h - 3, w - 12, h - 3, fill=self.color,
+                             width=3, capstyle=tk.ROUND)
 
 
 def smooth_icon(master, size, bg, disc, ink, strokes):

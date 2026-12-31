@@ -349,8 +349,10 @@ class ViewFeatures:
         view_menu.add_command(label="Fold / Unfold at Cursor",
                               accelerator="Alt+F",
                               command=self.toggle_fold)
-        view_menu.add_command(label="Fold All", command=self.fold_all)
-        view_menu.add_command(label="Unfold All", command=self.unfold_all)
+        view_menu.add_command(label="Fold All", accelerator="Alt+0",
+                              command=self.fold_all)
+        view_menu.add_command(label="Unfold All", accelerator="Alt+Shift+0",
+                              command=self.unfold_all)
         view_menu.add_checkbutton(label="Document Map", variable=self.map_var,
                                   command=self.toggle_doc_map)
         view_menu.add_checkbutton(label="Show Spaces and Tabs",

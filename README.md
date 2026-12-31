@@ -162,7 +162,7 @@ bash build_mac.sh
 Outputs:
 
 - `dist/IntPad++.app`
-- `dist/IntPad++-1.0.12.dmg` (drag-to-Applications disk image)
+- `dist/IntPad++-1.0.13.dmg` (drag-to-Applications disk image)
 
 The script uses PyInstaller; for a custom DMG layout install `create-dmg`
 (`brew install create-dmg`). `make_icon.py` generates `assets/icon.icns` with
@@ -175,8 +175,8 @@ python build_deb.py
 ```
 
 Run it on Linux, with `python3-tk` installed and `pyinstaller` in a virtual
-environment. It writes `dist/intpad++_1.0.12_amd64.deb`, which carries its own
-Python. Users install it with `sudo apt install ./intpad++_1.0.12_amd64.deb`.
+environment. It writes `dist/intpad++_1.0.13_amd64.deb`, which carries its own
+Python. Users install it with `sudo apt install ./intpad++_1.0.13_amd64.deb`.
 
 ## Automatic builds and releases
 
@@ -185,7 +185,7 @@ GitHub for every push to `main` and every pull request, and tests that the
 Ubuntu package opens. To release, set the
 version in `smart_notepad.py`, `installer_windows.iss` and `version_info.txt`,
 add three lines about it to `site/release-notes.txt` (the website and the
-GitHub release show them), then push a matching tag such as `v1.0.12`. The build publishes the release.
+GitHub release show them), then push a matching tag such as `v1.0.13`. The build publishes the release.
 The download page offers the files of the latest
 published release and shows how often each was downloaded.
 
@@ -211,11 +211,11 @@ permissions.
 codesign --deep --force --options runtime \
   --sign "Developer ID Application: YOUR NAME (TEAMID)" "dist/IntPad++.app"
 
-xcrun notarytool submit "dist/IntPad++-1.0.12.dmg" \
+xcrun notarytool submit "dist/IntPad++-1.0.13.dmg" \
   --apple-id "you@example.com" --team-id "TEAMID" \
   --password "app-specific-password" --wait
 
-xcrun stapler staple "dist/IntPad++-1.0.12.dmg"
+xcrun stapler staple "dist/IntPad++-1.0.13.dmg"
 ```
 
 Until then, macOS users can open it with **right-click → Open**, or run:

@@ -366,20 +366,6 @@ class NppFeatures:
         self.add_recent(pane.path)
         self.status(f"Renamed to {pane.path}")
 
-    def close_tabs(self, which):
-        """Close the tabs that are 'others', 'left' or 'right' of this one."""
-        here = self.active and self.active.doc
-        if here not in self.docs:
-            return
-        at = self.docs.index(here)
-        chosen = {"others": self.docs[:at] + self.docs[at + 1:],
-                  "left": self.docs[:at], "right": self.docs[at + 1:]}[which]
-        for pane in list(chosen):
-            self.close_pane(pane)
-            if pane in self.docs:       # cancelled
-                break
-        self.set_active(here)
-
     def toggle_read_only(self):
         pane = self.active and self.active.doc
         if pane is None or getattr(pane, "large", False):

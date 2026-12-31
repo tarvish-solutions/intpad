@@ -46,6 +46,9 @@ from intpad_menus import MenuFeatures, title_bar
 from intpad_multi import MultiFeatures
 from intpad_spell import SpellFeatures
 import intpad_scroll
+from intpad_run import RunFeatures
+from intpad_viewmenu import ViewMenuFeatures
+from intpad_editmenu import EditMenuFeatures
 from intpad_session import SessionFeatures
 from intpad_tabs import TabFeatures
 from intpad_marks import MarkFeatures
@@ -63,7 +66,7 @@ import tkinter.font as tkfont
 from tkinter import filedialog, ttk
 
 APP_NAME = "IntPad++"
-APP_VERSION = "1.0.12"
+APP_VERSION = "1.0.13"
 APP_TAGLINE = "IntPad++ - notes that understand what you mean"
 DEV_NAME = "Vikas"
 
@@ -1669,7 +1672,7 @@ class _DockShim:
         self.app.seg.select(0 if frame is self.app.smart_tab else 1)
 
 
-class IntPadApp(InsightFeatures, MenuFeatures, LanguageFeatures, CustomFeatures, PanelFeatures, MultiFeatures,
+class IntPadApp(EditMenuFeatures, ViewMenuFeatures, RunFeatures, InsightFeatures, MenuFeatures, LanguageFeatures, CustomFeatures, PanelFeatures, MultiFeatures,
                 SpellFeatures, SessionFeatures, TabFeatures, MarkFeatures, ViewFeatures,
                 NppFeatures, EditFeatures, MacroFeatures, ColumnFeatures, SplitFeatures,
                 PluginFeatures, CompareFeatures,
@@ -2230,16 +2233,22 @@ class IntPadApp(InsightFeatures, MenuFeatures, LanguageFeatures, CustomFeatures,
         for child in self.tab_inner.winfo_children():
             child.destroy()
         current = self.active.doc if self.active else None
+        self.docs.sort(key=lambda p: not self.is_pinned(p))     # pinned first
         for pane in self.docs:
             title = pane.title()
             if pane.dirty and title.endswith(" *"):
                 title = title[:-2]
+            if self.is_pinned(pane):
+                title = "\u25c6 " + title
             pill = TabPill(self.tab_inner, title, pane.dirty,
                            pane is current, c, (self.ui_font, 10),
                            lambda p=pane: self.select_tab(p),
                            lambda p=pane: self.close_pane(p),
                            on_menu=lambda e, p=pane: self.tab_menu(p, e),
                            on_drag=lambda x, p=pane: self.drop_tab(p, x))
+            if getattr(pane, "tab_color", None):
+                pill.color = pane.tab_color
+                pill.draw()
             pill.pack(side=tk.LEFT, padx=(6, 0), pady=(5, 5))
             pane._tab = pill
         self.tab_inner.update_idletasks()
@@ -2659,6 +2668,7 @@ class IntPadApp(InsightFeatures, MenuFeatures, LanguageFeatures, CustomFeatures,
         menubar.add_cascade(label="View", menu=view_menu)
         self.npp_menus(file_menu, edit_menu, search_menu, view_menu)
         self.view_menus(menubar, file_menu, edit_menu, view_menu)
+        self.extra_view_menu(view_menu)
 
         encoding_menu = tk.Menu(menubar, tearoff=0)
         self.fill_encoding_menu(encoding_menu)
@@ -2682,6 +2692,7 @@ class IntPadApp(InsightFeatures, MenuFeatures, LanguageFeatures, CustomFeatures,
         edit_menu.add_checkbutton(label="Spell Check",
                                   variable=self.spell_var,
                                   command=self.toggle_spell)
+        self.extra_edit_menu(edit_menu)
         for label, command in (("Clipboard History", self.clipboard_panel),
                                ("Character Panel", self.character_panel),
                                ("Document List", self.document_list),
@@ -2716,6 +2727,7 @@ class IntPadApp(InsightFeatures, MenuFeatures, LanguageFeatures, CustomFeatures,
         menubar.add_cascade(label="Settings", menu=settings_menu)
 
         menubar.add_cascade(label="Macro", menu=self.macro_menu(menubar))
+        menubar.add_cascade(label="Run", menu=self.run_menu(menubar))
         menubar.add_cascade(label="Plugins", menu=self.plugin_menu(menubar))
 
         help_menu = tk.Menu(menubar, tearoff=0)
@@ -2952,6 +2964,9 @@ class IntPadApp(InsightFeatures, MenuFeatures, LanguageFeatures, CustomFeatures,
             "<F3>": self.find_next,
             "<Shift-F3>": self.find_previous,
             **self.edit_shortcuts(),
+            **self.run_shortcuts(),
+            **self.view_shortcuts(),
+            **self.edit_menu_shortcuts(),
             **self.macro_shortcuts(),
             **self.column_shortcuts(),
             "<Control-Alt-i>": self.incremental_search,
@@ -4282,6 +4297,8 @@ class IntPadApp(InsightFeatures, MenuFeatures, LanguageFeatures, CustomFeatures,
             "Ctrl+Space    Complete word\n"
             "Ctrl+Shift+T  Reopen closed tab\n"
             "F5            Insert date and time\n"
+            "Ctrl+F5       Run a program\n"
+            "Alt+F3        Look the word up on Wikipedia\n"
             "Ctrl+Shift+R  Record macro / stop\n"
             "Ctrl+Shift+P  Play macro\n"
             "Alt+Drag      Column selection\n"
